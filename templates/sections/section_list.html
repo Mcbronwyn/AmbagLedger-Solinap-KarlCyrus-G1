@@ -26,6 +26,7 @@
                         <th>Section Name</th>
                         <th>Academic Term</th>
                         <th>Invite Code</th>
+                        <th>Active Roster</th>
                         <th>Created</th>
                         <th>Actions</th>
                     </tr>
@@ -36,6 +37,11 @@
                             <td><strong>{{ section.section_name }}</strong></td>
                             <td>{{ section.academic_term }}</td>
                             <td><span class="invite-code">{{ section.invite_code }}</span></td>
+                            <td>
+                                <span class="role-badge {% if section.annotated_active_count >= max_students %}role-treasurer{% else %}role-member{% endif %}">
+                                    {{ section.annotated_active_count }} / {{ max_students }}
+                                </span>
+                            </td>
                             <td style="color: var(--muted);">{{ section.created_at|date:"M d, Y" }}</td>
                             <td>
                                 <div class="action-group">
