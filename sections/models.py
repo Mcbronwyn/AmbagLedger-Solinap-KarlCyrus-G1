@@ -78,16 +78,16 @@ class Section(models.Model):
 
     def clean(self):
         super().clean()
-        if self.section_name is not None:
+        if self.section_name:
             self.section_name = self.section_name.strip()
-        if self.academic_term is not None:
+            if not self.section_name:
+                raise ValidationError({'section_name': 'Section name cannot be blank.'})
+        if self.academic_term:
             self.academic_term = self.academic_term.strip()
+            if not self.academic_term:
+                raise ValidationError({'academic_term': 'Academic term cannot be blank.'})
         if self.invite_code:
             self.invite_code = self.invite_code.strip().upper()
-        if not self.section_name:
-            raise ValidationError({'section_name': 'Section name cannot be blank.'})
-        if not self.academic_term:
-            raise ValidationError({'academic_term': 'Academic term cannot be blank.'})
 
     def save(self, *args, **kwargs):
         if self.section_name is not None:
@@ -141,10 +141,10 @@ class SectionMember(models.Model):
 
     def clean(self):
         super().clean()
-        if self.student_id_number is not None:
+        if self.student_id_number:
             self.student_id_number = self.student_id_number.strip()
-        if not self.student_id_number:
-            raise ValidationError({'student_id_number': 'Student ID number cannot be blank.'})
+            if not self.student_id_number:
+                raise ValidationError({'student_id_number': 'Student ID number cannot be blank.'})
 
     def save(self, *args, **kwargs):
         if self.student_id_number is not None:
