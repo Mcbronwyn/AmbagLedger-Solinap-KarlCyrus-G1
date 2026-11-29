@@ -9,9 +9,17 @@
     </span>
     <h2 style="margin-top: 0.85rem; margin-bottom: 0.5rem;">Access Restricted</h2>
     <p style="color: var(--muted); font-size: 0.94rem; margin-bottom: 1.5rem;">
-        Your current account role (<strong>{{ user.get_role_display }}</strong>) does not have permission
-        to view the{% if required_role %} <strong>{{ required_role }}</strong>{% endif %} page.
+        {% if user.is_authenticated %}
+            Your current account role (<strong>{{ user.get_role_display }}</strong>) does not have permission
+            to view the{% if required_role %} <strong>{{ required_role }}</strong>{% endif %} page or record.
+        {% else %}
+            You do not have permission to access this resource.
+        {% endif %}
     </p>
-    <a href="{% url 'accounts:dashboard' %}" class="btn btn-inline">Return to My Dashboard</a>
+    {% if user.is_authenticated %}
+        <a href="{% url 'accounts:dashboard' %}" class="btn btn-inline">Return to My Dashboard</a>
+    {% else %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-inline">Go to Log In</a>
+    {% endif %}
 </div>
 {% endblock %}
