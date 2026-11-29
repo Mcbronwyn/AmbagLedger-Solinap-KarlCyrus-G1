@@ -28,6 +28,12 @@ AmbagLedger is a centralized, database-driven financial tracking web application
   - `BR-04`: Composite uniqueness constraint (`UNIQUE (section_id, user_id)`) preventing duplicate enrollment in the same section.
   - `BR-05`: Maximum roster capacity of **50 active students** per section enforced on join and reactivation.
 
+### Project Development 3 (PD3) — Hardening, Security & Automated Testing
+- **Environment-Driven Secrets & Error Pages:** `SECRET_KEY`, `DEBUG`, and `ALLOWED_HOSTS` are loaded strictly from `.env`, hardened cookie/header defaults are enabled, and custom `403`, `404`, and standalone `500` error pages prevent Django tracebacks from leaking when `DEBUG=False`.
+- **Server-Side Validation & Business Rules:** Model validators (`MinLengthValidator`, `RegexValidator`), PostgreSQL `CheckConstraint`s (`sections/migrations/0003_hardening_constraints.py`), duplicate section name/term checks, per-section unique `student_id_number` validation, and consistent user-facing success/error alerts.
+- **Transactional Integrity & Safe Deletions:** Multi-step writes (`section_create`, `section_update`, `section_delete`, `join_section`, `toggle_member_status`, `remove_member`) execute inside `transaction.atomic()` with `select_for_update()` row locking for BR-05 capacity checks; permanent member removal uses a dedicated confirmation page (`GET` confirmation / `POST` deletion); list views use `select_related` and `Count` annotations to prevent N+1 queries.
+- **Automated Test Suite:** Comprehensive Django tests across `accounts/tests.py` and `sections/tests.py` covering valid/invalid input, login-required redirects, role & IDOR blocking (`403`), `404`/`500` handling, HTTP method safety (`405`), query efficiency, and database constraints.
+
 ---
 
 ## Local Development Setup
@@ -62,6 +68,7 @@ Create a `.env` file in the project root with your Supabase PostgreSQL credentia
 ```env
 SECRET_KEY=your-django-secret-key
 DEBUG=True
+ALLOWED_HOSTS=127.0.0.1,localhost
 
 DB_NAME=postgres
 DB_USER=postgres.<your-project-ref>
@@ -79,6 +86,12 @@ python manage.py runserver
 Open `http://127.0.0.1:8000/` in your browser.
 
 ### 6. Run Automated Tests
+Run the full automated test suite (uses an isolated in-memory SQLite test database automatically so tests run cleanly without modifying Supabase data):
 ```bash
-python manage.py test accounts sections --keepdb
+python manage.py test
+```
+
+For verbose test-by-test output:
+```bash
+python manage.py test -v 2
 ```
