@@ -1,7 +1,21 @@
+import re
 from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import UserCreationForm
 from .models import CustomUser
+
+CONTACT_NUMBER_PATTERN = re.compile(r'^[0-9+\-\s()]{7,20}$')
+
+
+def _validate_contact_number(raw_value):
+    contact_number = (raw_value or '').strip()
+    if not contact_number:
+        return None
+    if not CONTACT_NUMBER_PATTERN.match(contact_number):
+        raise forms.ValidationError(
+            'Enter a valid contact number (7–20 characters using digits, +, -, spaces, or parentheses).'
+        )
+    return contact_number
 
 
 class RegistrationForm(UserCreationForm):
@@ -74,13 +88,12 @@ class RegistrationForm(UserCreationForm):
 
     def clean_full_name(self):
         full_name = self.cleaned_data.get('full_name', '').strip()
-        if not full_name:
-            raise forms.ValidationError('Full name is required.')
+        if len(full_name) < 2:
+            raise forms.ValidationError('Full name must be at least 2 characters long.')
         return full_name
 
     def clean_contact_number(self):
-        contact_number = self.cleaned_data.get('contact_number', '').strip()
-        return contact_number or None
+        return _validate_contact_number(self.cleaned_data.get('contact_number'))
 
 
 class LoginForm(forms.Form):
@@ -184,10 +197,9 @@ class ProfileUpdateForm(forms.ModelForm):
 
     def clean_full_name(self):
         full_name = self.cleaned_data.get('full_name', '').strip()
-        if not full_name:
-            raise forms.ValidationError('Full name is required.')
+        if len(full_name) < 2:
+            raise forms.ValidationError('Full name must be at least 2 characters long.')
         return full_name
 
     def clean_contact_number(self):
-        contact_number = self.cleaned_data.get('contact_number', '').strip()
-        return contact_number or None
+        return _validate_contact_number(self.cleaned_data.get('contact_number'))

@@ -15,7 +15,7 @@ class CustomUserManager(BaseUserManager):
         if not full_name:
             raise ValueError('Full name is required.')
 
-        normalized_email = self.normalize_email(email)
+        normalized_email = self.normalize_email(email).strip().lower()
         user = self.model(
             email=normalized_email,
             full_name=full_name.strip(),
@@ -88,6 +88,15 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
                 name='users_role_check',
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.email:
+            self.email = self.email.strip().lower()
+        if self.full_name:
+            self.full_name = self.full_name.strip()
+        if self.contact_number:
+            self.contact_number = self.contact_number.strip() or None
 
     def __str__(self):
         return f'{self.full_name} ({self.email}) - {self.role}'
