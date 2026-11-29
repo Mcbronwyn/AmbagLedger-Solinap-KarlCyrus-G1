@@ -9,7 +9,11 @@
     </span>
     <h2 style="margin-top: 0.4rem; margin-bottom: 0.5rem;">Delete Section Workspace?</h2>
     <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1rem;">
-        You are about to permanently delete <strong>{{ section.section_name }}</strong> ({{ section.academic_term }}) with invite code <span class="invite-code">{{ section.invite_code }}</span>. This action cannot be undone.
+        You are about to permanently delete <strong>{{ section.section_name }}</strong> ({{ section.academic_term }}) with invite code <span class="invite-code">{{ section.invite_code }}</span>.
+        {% if active_count %}
+            This section currently has <strong>{{ active_count }}</strong> active enrolled student{{ active_count|pluralize }}.
+        {% endif %}
+        This action cannot be undone.
     </p>
 
     <form method="post">

@@ -81,10 +81,7 @@
                                             {% if m.is_active %}Deactivate{% else %}Reactivate{% endif %}
                                         </button>
                                     </form>
-                                    <form method="post" action="{% url 'sections:remove_member' section.section_id m.membership_id %}" style="display: inline;" onsubmit="return confirm('Remove {{ m.user.full_name }} from this section?');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-inline btn-danger">Remove</button>
-                                    </form>
+                                    <a href="{% url 'sections:remove_member' section.section_id m.membership_id %}" class="btn btn-inline btn-danger">Remove</a>
                                 </div>
                             </td>
                         </tr>
