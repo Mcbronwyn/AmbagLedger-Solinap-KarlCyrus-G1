@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Edit Disbursement{% else %}Log Disbursement{% endif %} – AmbagLedger{% endblock %}
+
+{% block content %}
+<div class="card form-card">
+    <span class="module-tag">F-07 &amp; F-08 · Disbursement &amp; Receipt Vault</span>
+    <h2 style="margin-top: 0.35rem; margin-bottom: 0.35rem;">
+        {% if is_edit %}Edit Disbursement{% else %}Log Outward Disbursement{% endif %}
+    </h2>
+    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem;">
+        Drive: <strong>{{ drive.title }}</strong> ({{ section.section_name }})
+    </p>
+
+    <div class="alert alert-info" style="margin-bottom: 1.25rem;">
+        Available Drive Cash Balance (BR-13): <strong>PHP {{ available_balance|floatformat:2 }}</strong>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alert alert-error" style="margin-bottom: 1rem;">
+                {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <small class="help-text">{{ field.help_text }}</small>
+                {% endif %}
+                {% if field.errors %}
+                    <ul class="field-errors">
+                        {% for error in field.errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <div class="action-group" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-inline">
+                {% if is_edit %}Save Disbursement Changes{% else %}Record Disbursement{% endif %}
+            </button>
+            <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

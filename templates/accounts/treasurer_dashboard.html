@@ -3,27 +3,91 @@
 {% block title %}Treasurer Dashboard – AmbagLedger{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 1.75rem;">
+<div class="card" style="margin-bottom: 1.5rem;">
     <div class="dashboard-header">
         <div>
             <h1 style="font-size: 1.5rem; margin-bottom: 0.25rem;">Treasurer Dashboard</h1>
             <p style="color: var(--muted); font-size: 0.92rem;">
-                Create class section workspaces, share invite codes, and moderate active student rosters.
+                Manage class sections, collection drives, physical cash payments, receipt-backed disbursements, and semester reports.
             </p>
         </div>
         <a href="{% url 'sections:section_create' %}" class="btn btn-inline">+ New Class Section</a>
     </div>
 </div>
 
-<div class="section-label">Active Workspace Modules</div>
-<div class="grid" style="margin-bottom: 1.75rem;">
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Managed Sections</div>
+        <div class="kpi-value">{{ section_count }}</div>
+        <div class="kpi-sub">Active class workspaces</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Total Cash Collected</div>
+        <div class="kpi-value" style="color: var(--primary);">PHP {{ total_collected|floatformat:2 }}</div>
+        <div class="kpi-sub">Verified valid installments</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Total Disbursed</div>
+        <div class="kpi-value">PHP {{ total_disbursed|floatformat:2 }}</div>
+        <div class="kpi-sub">Receipt-backed expenses</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Net Cash on Hand</div>
+        <div class="kpi-value">PHP {{ cash_on_hand|floatformat:2 }}</div>
+        <div class="kpi-sub">Available across all drives</div>
+    </div>
+</div>
+
+{% if active_drives %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="dashboard-header" style="margin-bottom: 0.5rem;">
+        <div>
+            <span class="module-tag">Active Collection Campaigns</span>
+            <h2 style="font-size: 1.15rem; margin-top: 0.3rem;">Ongoing Drives</h2>
+        </div>
+        <a href="{% url 'sections:section_list' %}" class="btn btn-inline btn-secondary">All Sections</a>
+    </div>
+    <div style="overflow-x: auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Drive Title</th>
+                    <th>Section</th>
+                    <th>Target / Student</th>
+                    <th>Deadline</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for drive in active_drives %}
+                    <tr>
+                        <td><strong>{{ drive.title }}</strong></td>
+                        <td>{{ drive.section.section_name }}</td>
+                        <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
+                        <td style="color: var(--muted);">{{ drive.deadline|date:"M d, Y" }}</td>
+                        <td>
+                            <div class="action-group">
+                                <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline">Open Ledger</a>
+                                <a href="{% url 'ledger:payment_create' drive.drive_id %}" class="btn btn-inline btn-secondary">+ Log Cash</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="section-label">Active Financial Modules</div>
+<div class="grid">
     <div class="module-card is-active">
         <div>
             <div class="module-header">
-                <span class="module-tag">Workspace Setup</span>
+                <span class="module-tag">F-02 &amp; F-03</span>
             </div>
-            <h3>Class Section Workspaces</h3>
-            <p style="margin-bottom: 1.15rem;">Create and manage class sections with academic term tags and auto-generated 8-character alphanumeric invite codes.</p>
+            <h3>Class Sections &amp; Rosters</h3>
+            <p style="margin-bottom: 1.15rem;">Initialize section workspaces with 8-character invite codes and moderate up to 50 enrolled students per section.</p>
         </div>
         <div class="action-group">
             <a href="{% url 'sections:section_list' %}" class="btn btn-inline">Manage Sections</a>
@@ -34,49 +98,29 @@
     <div class="module-card is-active">
         <div>
             <div class="module-header">
-                <span class="module-tag">Roster Governance</span>
+                <span class="module-tag">F-04 · F-05 · F-06</span>
             </div>
-            <h3>Student Roster Moderation</h3>
-            <p style="margin-bottom: 1.15rem;">Inspect enrolled students inside any section workspace, verify institutional ID numbers, and toggle active status (max 50 students).</p>
+            <h3>Drives, Cash Logging &amp; Voids</h3>
+            <p style="margin-bottom: 1.15rem;">Create contribution drives, record partial cash installments with automated deduction math, and safely void erroneous entries.</p>
         </div>
         <div class="action-group">
-            <a href="{% url 'sections:section_list' %}" class="btn btn-inline btn-secondary">Open Section Rosters</a>
-        </div>
-    </div>
-</div>
-
-<div class="section-label">Upcoming Ledger Modules</div>
-<div class="grid">
-    <div class="module-card is-upcoming">
-        <div>
-            <div class="module-header">
-                <span class="module-tag upcoming">Campaigns</span>
-                <span style="font-size: 0.75rem; color: var(--subtle-text); font-weight: 600;">Next Increment</span>
-            </div>
-            <h3>Collection Drive Setup</h3>
-            <p>Configure contribution drives with per-capita target amounts (PHP), purpose notes, and submission deadlines.</p>
+            <a href="{% url 'sections:section_list' %}" class="btn btn-inline">Open Section Drives</a>
         </div>
     </div>
 
-    <div class="module-card is-upcoming">
+    <div class="module-card is-active">
         <div>
             <div class="module-header">
-                <span class="module-tag upcoming">Cash Ledger</span>
-                <span style="font-size: 0.75rem; color: var(--subtle-text); font-weight: 600;">Next Increment</span>
-            </div>
-            <h3>Cash Payment Logging &amp; Voids</h3>
-            <p>Record physical cash installments with automatic partial-payment deduction arithmetic and auditable void controls.</p>
-        </div>
-    </div>
-
-    <div class="module-card is-upcoming">
-        <div>
-            <div class="module-header">
-                <span class="module-tag upcoming">Audit Proof &amp; Export</span>
-                <span style="font-size: 0.75rem; color: var(--subtle-text); font-weight: 600;">Next Increment</span>
+                <span class="module-tag">F-07 · F-08 · F-10</span>
             </div>
             <h3>Disbursements, Receipts &amp; CSV</h3>
-            <p>Log outward expenses with mandatory PNG/JPEG receipt uploads and export semester-end financial summaries.</p>
+            <p style="margin-bottom: 1.15rem;">Log categorized expenses backed by mandatory PNG/JPEG receipts and export semester-end ledger summaries to CSV.</p>
+        </div>
+        <div class="action-group">
+            <a href="{% url 'ledger:category_list' %}" class="btn btn-inline btn-secondary">Expense Categories</a>
+            {% if owned_sections %}
+                <a href="{% url 'ledger:section_report' owned_sections.0.section_id %}" class="btn btn-inline">View Report</a>
+            {% endif %}
         </div>
     </div>
 </div>

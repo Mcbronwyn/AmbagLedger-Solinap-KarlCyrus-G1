@@ -46,6 +46,8 @@
                             <td>
                                 <div class="action-group">
                                     <a href="{% url 'sections:section_detail' section.section_id %}" class="btn btn-inline">Open</a>
+                                    <a href="{% url 'ledger:drive_list' section.section_id %}" class="btn btn-inline btn-secondary">Drives</a>
+                                    <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-inline btn-secondary">Report</a>
                                     <a href="{% url 'sections:section_update' section.section_id %}" class="btn btn-inline btn-secondary">Edit</a>
                                     <a href="{% url 'sections:section_delete' section.section_id %}" class="btn btn-inline btn-danger">Delete</a>
                                 </div>

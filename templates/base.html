@@ -1,9 +1,11 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}AmbagLedger{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
     <style>
         :root {
             --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -605,6 +607,134 @@
         .alert-success { background: var(--success-bg); color: var(--success-text); border: 1px solid #a7f3d0; }
         .alert-error { background: var(--error-bg); color: var(--error-text); border: 1px solid #fecaca; }
         .alert-info { background: var(--info-bg); color: var(--info-text); border: 1px solid #bfdbfe; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 0.9rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi-card {
+            background: var(--surface);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-card);
+            padding: 1.1rem 1.25rem;
+        }
+        .kpi-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+        }
+        .kpi-value {
+            font-family: var(--font-display);
+            font-size: 1.38rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-top: 0.2rem;
+        }
+        .kpi-sub {
+            font-size: 0.78rem;
+            color: var(--subtle-text);
+            margin-top: 0.15rem;
+        }
+        .progress-track {
+            width: 100%;
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 999px;
+            transition: width 260ms var(--ease-out);
+        }
+        .status-paid, .status-valid, .status-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+        .status-partial {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .status-pending, .status-closed {
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .status-void {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .filter-bar {
+            display: flex;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .filter-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.32rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-decoration: none;
+            color: var(--muted);
+            background: var(--surface-subtle);
+            border: 1px solid var(--border-light);
+        }
+        .filter-pill:hover { color: var(--primary); border-color: var(--primary-border); }
+        .filter-pill.active {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+        .receipt-modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .receipt-modal-overlay.open { display: flex; }
+        .receipt-modal-dialog {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            max-width: 760px;
+            width: 100%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        }
+        .receipt-modal-header {
+            padding: 1rem 1.35rem;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+        }
+        .receipt-modal-body {
+            padding: 1.25rem;
+            overflow: auto;
+            text-align: center;
+            background: #f8fafc;
+        }
+        .receipt-modal-body img {
+            max-width: 100%;
+            max-height: 68vh;
+            border-radius: 8px;
+            border: 1px solid var(--border-light);
+            object-fit: contain;
+        }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
@@ -648,7 +778,7 @@
 
                     {% if user.is_treasurer %}
                         <a href="{% url 'sections:section_list' %}"
-                           class="sidebar-link {% if current_url == 'section_list' or current_url == 'section_detail' or current_url == 'section_update' or current_url == 'section_delete' %}active{% endif %}"
+                           class="sidebar-link {% if current_url == 'section_list' or current_url == 'section_detail' or current_url == 'section_update' or current_url == 'section_delete' or current_url == 'drive_list' or current_url == 'drive_detail' or current_url == 'drive_create' or current_url == 'drive_update' or current_url == 'payment_create' or current_url == 'payment_update' or current_url == 'payment_void' or current_url == 'disbursement_create' or current_url == 'disbursement_update' or current_url == 'section_report' %}active{% endif %}"
                            title="Section Workspaces">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -669,9 +799,19 @@
                             </svg>
                             <span class="nav-label">New Class Section</span>
                         </a>
+
+                        <a href="{% url 'ledger:category_list' %}"
+                           class="sidebar-link {% if current_url == 'category_list' %}active{% endif %}"
+                           title="Expense Categories">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                            </svg>
+                            <span class="nav-label">Expense Categories</span>
+                        </a>
                     {% else %}
                         <a href="{% url 'sections:member_section_list' %}"
-                           class="sidebar-link {% if current_url == 'member_section_list' or current_url == 'member_section_detail' %}active{% endif %}"
+                           class="sidebar-link {% if current_url == 'member_section_list' or current_url == 'member_section_detail' or current_url == 'member_drive_detail' %}active{% endif %}"
                            title="My Class Sections">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
@@ -689,6 +829,16 @@
                                 <line x1="8" y1="12" x2="16" y2="12"></line>
                             </svg>
                             <span class="nav-label">Join via Code</span>
+                        </a>
+
+                        <a href="{% url 'ledger:member_payment_history' %}"
+                           class="sidebar-link {% if current_url == 'member_payment_history' %}active{% endif %}"
+                           title="My Payment History">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                                <line x1="2" y1="10" x2="22" y2="10"></line>
+                            </svg>
+                            <span class="nav-label">Payment History</span>
                         </a>
                     {% endif %}
 
@@ -795,6 +945,62 @@
                     document.body.classList.remove('sidebar-mobile-open');
                 });
             }
+        })();
+    </script>
+    <div class="receipt-modal-overlay" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+        <div class="receipt-modal-dialog">
+            <div class="receipt-modal-header">
+                <div>
+                    <h3 id="receiptModalTitle" style="font-size: 1.05rem;">Receipt Proof</h3>
+                    <div id="receiptModalMeta" style="font-size: 0.82rem; color: var(--muted);"></div>
+                </div>
+                <div class="action-group">
+                    <a id="receiptModalOpenTab" href="#" target="_blank" rel="noopener" class="btn btn-inline btn-secondary">Open Full</a>
+                    <button type="button" id="receiptModalClose" class="btn btn-inline btn-secondary">Close</button>
+                </div>
+            </div>
+            <div class="receipt-modal-body">
+                <img id="receiptModalImg" src="" alt="Uploaded disbursement receipt">
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var modal = document.getElementById('receiptModal');
+            var modalImg = document.getElementById('receiptModalImg');
+            var modalTitle = document.getElementById('receiptModalTitle');
+            var modalMeta = document.getElementById('receiptModalMeta');
+            var modalLink = document.getElementById('receiptModalOpenTab');
+            var closeBtn = document.getElementById('receiptModalClose');
+
+            function closeReceiptModal() {
+                if (!modal) return;
+                modal.classList.remove('open');
+                modalImg.src = '';
+            }
+
+            document.addEventListener('click', function (e) {
+                var trigger = e.target.closest('[data-receipt-url]');
+                if (trigger && modal) {
+                    e.preventDefault();
+                    var url = trigger.getAttribute('data-receipt-url');
+                    modalTitle.textContent = trigger.getAttribute('data-receipt-title') || 'Receipt Proof';
+                    modalMeta.textContent = trigger.getAttribute('data-receipt-meta') || '';
+                    modalImg.src = url;
+                    modalLink.href = url;
+                    modal.classList.add('open');
+                }
+            });
+
+            if (closeBtn) closeBtn.addEventListener('click', closeReceiptModal);
+            if (modal) {
+                modal.addEventListener('click', function (e) {
+                    if (e.target === modal) closeReceiptModal();
+                });
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeReceiptModal();
+            });
         })();
     </script>
     {% endif %}

@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}Void Payment #{{ payment.payment_id }} – AmbagLedger{% endblock %}
+
+{% block content %}
+<div class="card form-card">
+    <span class="module-tag" style="color: var(--error-text); background: var(--error-bg); border-color: #fecaca;">
+        F-06 · Auditable Transaction Void (BR-11)
+    </span>
+    <h2 style="margin-top: 0.4rem; margin-bottom: 0.5rem;">Void Cash Payment #{{ payment.payment_id }}?</h2>
+    <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1rem;">
+        You are about to mark the payment of <strong>PHP {{ payment.amount_paid|floatformat:2 }}</strong> from
+        <strong>{{ payment.membership.user.full_name }}</strong> (<code>{{ payment.membership.student_id_number }}</code>)
+        under <strong>{{ drive.title }}</strong> as <strong>VOID</strong>.
+        The record will remain permanently visible in the audit log, and student arrears and drive totals will recalculate immediately.
+    </p>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}
+                    <small class="help-text">{{ field.help_text }}</small>
+                {% endif %}
+                {% if field.errors %}
+                    <ul class="field-errors">
+                        {% for error in field.errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <div class="action-group" style="margin-top: 1.25rem;">
+            <button type="submit" class="btn btn-inline btn-danger">Confirm Void Payment</button>
+            <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
