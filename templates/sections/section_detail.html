@@ -14,6 +14,8 @@
         </div>
         <div class="action-group">
             <a href="{% url 'sections:section_list' %}" class="btn btn-inline btn-secondary">← All Sections</a>
+            <a href="{% url 'ledger:drive_list' section.section_id %}" class="btn btn-inline">Collection Drives</a>
+            <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-inline btn-secondary">Financial Report</a>
             <a href="{% url 'sections:section_update' section.section_id %}" class="btn btn-inline btn-secondary">Edit</a>
             <a href="{% url 'sections:section_delete' section.section_id %}" class="btn btn-inline btn-danger">Delete</a>
         </div>
@@ -30,6 +32,73 @@
         </div>
         <span class="invite-code" style="font-size: 1.15rem; padding: 0.4rem 0.9rem;">{{ section.invite_code }}</span>
     </div>
+</div>
+
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="dashboard-header" style="margin-bottom: 0.75rem;">
+        <div>
+            <span class="module-tag">F-04 · Collection Drives</span>
+            <h3 style="margin-top: 0.35rem;">Contribution Campaigns</h3>
+            <p style="color: var(--muted); font-size: 0.9rem;">
+                Create targeted contribution drives, log physical cash installments, and track receipt-backed disbursements.
+            </p>
+        </div>
+        <div class="action-group">
+            <a href="{% url 'ledger:section_report_csv' section.section_id %}" class="btn btn-inline btn-secondary">Export CSV</a>
+            <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">+ New Drive</a>
+        </div>
+    </div>
+
+    {% if drives %}
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Drive Title</th>
+                        <th>Target / Student</th>
+                        <th>Collected / Expected</th>
+                        <th>Cash on Hand</th>
+                        <th>Deadline</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for drive in drives %}
+                        <tr>
+                            <td><strong>{{ drive.title }}</strong></td>
+                            <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
+                            <td>
+                                <div><strong>PHP {{ drive.calc_collected|floatformat:2 }}</strong> <span style="color: var(--muted); font-size: 0.82rem;">/ {{ drive.calc_expected|floatformat:2 }}</span></div>
+                                <div class="progress-track" style="margin-top: 0.3rem; max-width: 150px;">
+                                    <div class="progress-fill" style="width: {{ drive.calc_pct }}%;"></div>
+                                </div>
+                            </td>
+                            <td>PHP {{ drive.calc_available|floatformat:2 }}</td>
+                            <td style="color: var(--muted);">{{ drive.deadline|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="role-badge {% if drive.is_active %}status-active{% else %}status-closed{% endif %}">
+                                    {{ drive.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="action-group">
+                                    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline">Manage Ledger</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 1.75rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 0.5rem;">
+            <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 0.85rem;">
+                No collection drives configured for this section yet.
+            </p>
+            <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">+ Create First Collection Drive</a>
+        </div>
+    {% endif %}
 </div>
 
 <div class="card">

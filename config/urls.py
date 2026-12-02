@@ -7,4 +7,5 @@ urlpatterns = [
     path('', dashboard_redirect_view, name='home'),
     path('accounts/', include('accounts.urls')),
     path('sections/', include('sections.urls')),
+    path('ledger/', include('ledger.urls')),
 ]
