@@ -34,4 +34,67 @@
         </div>
     </div>
 </div>
+
+<div class="card">
+    <div class="dashboard-header" style="margin-bottom: 0.75rem;">
+        <div>
+            <span class="module-tag">F-09 · Public Transparency Dashboard</span>
+            <h3 style="margin-top: 0.35rem;">Class Collection Drives</h3>
+            <p style="color: var(--muted); font-size: 0.9rem;">
+                Select any drive below to verify your personal payment status, class collection progress, and receipt-backed expenses.
+            </p>
+        </div>
+    </div>
+
+    {% if drives %}
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Drive Title</th>
+                        <th>Target / Student</th>
+                        <th>Class Collection Progress</th>
+                        <th>Disbursed</th>
+                        <th>Cash on Hand</th>
+                        <th>Status</th>
+                        <th>Ledger</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for drive in drives %}
+                        <tr>
+                            <td>
+                                <strong>{{ drive.title }}</strong>
+                                <div style="font-size: 0.8rem; color: var(--muted);">Due {{ drive.deadline|date:"M d, Y" }}</div>
+                            </td>
+                            <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
+                            <td>
+                                <div><strong>PHP {{ drive.calc_collected|floatformat:2 }}</strong> <span style="color: var(--muted); font-size: 0.82rem;">({{ drive.calc_pct }}%)</span></div>
+                                <div class="progress-track" style="margin-top: 0.3rem; max-width: 150px;">
+                                    <div class="progress-fill" style="width: {{ drive.calc_pct }}%;"></div>
+                                </div>
+                            </td>
+                            <td>PHP {{ drive.calc_disbursed|floatformat:2 }}</td>
+                            <td><strong>PHP {{ drive.calc_available|floatformat:2 }}</strong></td>
+                            <td>
+                                <span class="role-badge {% if drive.is_active %}status-active{% else %}status-closed{% endif %}">
+                                    {{ drive.status }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'ledger:member_drive_detail' drive.drive_id %}" class="btn btn-inline">View Ledger</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 2rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 0.75rem;">
+            <p style="color: var(--muted); font-size: 0.92rem;">
+                No collection drives have been created for {{ section.section_name }} yet.
+            </p>
+        </div>
+    {% endif %}
+</div>
 {% endblock %}
