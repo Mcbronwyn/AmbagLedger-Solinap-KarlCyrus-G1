@@ -16,6 +16,7 @@
         initReceiptModal();
         initOverflowMenus();
         initSegmentedTabs();
+        initNavigationProgress();
     });
 
     /* 1. Sidebar Collapse & Mobile Drawer
@@ -434,5 +435,82 @@
                 });
             });
         });
+    }
+
+    /* 10. Top Navigation Progress Indicator
+       ---------------------------------------------------------------------- */
+    function initNavigationProgress() {
+        var bar = null;
+        var showTimer = null;
+
+        function ensureBar() {
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.className = 'nav-progress-bar';
+                bar.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(bar);
+            }
+            return bar;
+        }
+
+        function startProgress() {
+            if (showTimer) {
+                window.clearTimeout(showTimer);
+            }
+            // Delay 120ms so near-instant transitions never flash the bar
+            showTimer = window.setTimeout(function () {
+                var el = ensureBar();
+                el.classList.remove('is-complete');
+                el.classList.add('is-active');
+            }, 120);
+        }
+
+        function resetProgress() {
+            if (showTimer) {
+                window.clearTimeout(showTimer);
+                showTimer = null;
+            }
+            if (bar) {
+                bar.classList.remove('is-active', 'is-complete');
+            }
+        }
+
+        document.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                return;
+            }
+            var link = e.target.closest('a[href]');
+            if (!link) return;
+            if (link.hasAttribute('download') || link.hasAttribute('data-receipt-url')) return;
+            var target = link.getAttribute('target');
+            if (target && target !== '_self') return;
+
+            var href = link.getAttribute('href');
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+
+            var dest;
+            try {
+                dest = new URL(link.href, window.location.href);
+            } catch (err) {
+                return;
+            }
+            if (dest.origin !== window.location.origin) return;
+            if (dest.pathname === window.location.pathname && dest.search === window.location.search && dest.hash) {
+                return;
+            }
+            // Skip CSV / file download endpoints
+            if (dest.pathname.indexOf('/export/') !== -1) return;
+
+            startProgress();
+        });
+
+        document.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            var form = e.target;
+            if (!form || (form.getAttribute('target') && form.getAttribute('target') !== '_self')) return;
+            startProgress();
+        });
+
+        window.addEventListener('pageshow', resetProgress);
     }
 })();
