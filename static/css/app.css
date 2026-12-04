@@ -2161,6 +2161,41 @@ body.sidebar-collapsed .main-wrapper {
     }
 }
 
+/* Top Navigation Progress Bar
+   -------------------------------------------------------------------------- */
+
+.nav-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: var(--primary);
+    transform-origin: left center;
+    transform: scaleX(0);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: opacity 150ms var(--ease-out);
+}
+
+.nav-progress-bar.is-active {
+    opacity: 1;
+    animation: navProgressCrawl 1.8s var(--ease-out) forwards;
+}
+
+@keyframes navProgressCrawl {
+    0% {
+        transform: scaleX(0.08);
+    }
+    45% {
+        transform: scaleX(0.62);
+    }
+    100% {
+        transform: scaleX(0.88);
+    }
+}
+
 /* Apple Accessibility Preferences (§14)
    -------------------------------------------------------------------------- */
 

@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import RestrictedError, Sum, Value
+from django.db.models import Count, Q, RestrictedError, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -22,17 +22,25 @@ from .forms import (
 )
 from .models import CollectionDrive, Disbursement, ExpenseCategory, Payment
 from .services import (
+    get_drive_disbursements_qs,
     get_annotated_section_drives,
     get_drive_financial_summary,
+    get_expense_categories,
     get_section_financial_report,
+    get_section_memberships,
     sanitize_csv_cell,
 )
 
 ZERO = Decimal('0.00')
 
 
-def _get_owned_section_or_403(request, section_id):
-    section = get_object_or_404(Section.objects.select_related('treasurer'), section_id=section_id)
+def _get_owned_section_or_403(request, section_id, with_active_count=False):
+    qs = Section.objects.select_related('treasurer')
+    if with_active_count:
+        qs = qs.annotate(
+            annotated_active_count=Count('memberships', filter=Q(memberships__is_active=True)),
+        )
+    section = get_object_or_404(qs, section_id=section_id)
     if section.treasurer_id != request.user.user_id:
         return None, render(request, '403.html', {'required_role': 'Section Owner (Treasurer)'}, status=403)
     return section, None
@@ -55,7 +63,7 @@ def _get_owned_drive_or_403(request, drive_id):
 @login_required
 @treasurer_required
 def drive_list(request, section_id):
-    section, forbidden = _get_owned_section_or_403(request, section_id)
+    section, forbidden = _get_owned_section_or_403(request, section_id, with_active_count=True)
     if forbidden:
         return forbidden
 
@@ -63,7 +71,11 @@ def drive_list(request, section_id):
     if status_filter not in ('ACTIVE', 'CLOSED'):
         status_filter = ''
 
-    drives, active_count = get_annotated_section_drives(section, status_filter=status_filter)
+    drives, active_count = get_annotated_section_drives(
+        section,
+        status_filter=status_filter,
+        active_count=section.annotated_active_count,
+    )
 
     return render(request, 'ledger/drive_list.html', {
         'section': section,
@@ -107,7 +119,14 @@ def drive_detail(request, drive_id):
     if forbidden:
         return forbidden
 
-    summary = get_drive_financial_summary(drive)
+    # Fetch payments and disbursements once and reuse them for both the summary
+    # metrics and the tables, instead of re-querying the same rows.
+    payments = list(
+        Payment.objects.filter(drive=drive)
+        .select_related('membership', 'membership__user')
+    )
+    all_disbursements = list(get_drive_disbursements_qs(drive=drive))
+    summary = get_drive_financial_summary(drive, payments=payments, disbursements=all_disbursements)
 
     # SHOULD HAVE: Filter roster by payment status (PAID / PARTIAL / PENDING)
     roster_filter = request.GET.get('payment_status', '').strip().upper()
@@ -119,22 +138,12 @@ def drive_detail(request, drive_id):
 
     # SHOULD HAVE: Filter disbursements by expense category
     category_filter = request.GET.get('category', '').strip()
-    disbursements_qs = (
-        Disbursement.objects.filter(drive=drive)
-        .select_related('category')
-        .defer('receipt_image_data')
-    )
     selected_category_id = None
+    disbursements = all_disbursements
     if category_filter.isdigit():
         selected_category_id = int(category_filter)
-        disbursements_qs = disbursements_qs.filter(category_id=selected_category_id)
-    disbursements = list(disbursements_qs)
-
-    payments = list(
-        Payment.objects.filter(drive=drive)
-        .select_related('membership', 'membership__user')
-    )
-    categories = list(ExpenseCategory.objects.all().order_by('name'))
+        disbursements = [d for d in all_disbursements if d.category_id == selected_category_id]
+    categories = get_expense_categories()
 
     return render(request, 'ledger/drive_detail.html', {
         'drive': drive,
@@ -493,7 +502,8 @@ def disbursement_create(request, drive_id):
 @treasurer_required
 def disbursement_update(request, disbursement_id):
     disbursement = get_object_or_404(
-        Disbursement.objects.select_related('drive', 'drive__section', 'category'),
+        # Never pull the receipt image bytes just to render the edit form.
+        Disbursement.objects.select_related('drive', 'drive__section', 'category').defer('receipt_image_data'),
         disbursement_id=disbursement_id,
     )
     if disbursement.drive.section.treasurer_id != request.user.user_id:
@@ -614,7 +624,7 @@ def category_list_create(request):
     else:
         form = ExpenseCategoryForm()
 
-    categories = ExpenseCategory.objects.all().order_by('name')
+    categories = get_expense_categories()
     return render(request, 'ledger/category_list.html', {
         'categories': categories,
         'form': form,
@@ -725,11 +735,17 @@ def member_drive_detail(request, drive_id):
         CollectionDrive.objects.select_related('section', 'section__treasurer'),
         drive_id=drive_id,
     )
-    membership = SectionMember.objects.filter(section=drive.section, user=request.user).first()
+    # The roster is needed for the summary anyway; use it for the enrollment check too.
+    memberships = get_section_memberships(drive.section_id)
+    membership = next((m for m in memberships if m.user_id == request.user.user_id), None)
     if not membership:
         return render(request, '403.html', {'required_role': 'Enrolled Class Member'}, status=403)
 
-    summary = get_drive_financial_summary(drive)
+    payments = list(Payment.objects.filter(drive=drive))
+    all_disbursements = list(get_drive_disbursements_qs(drive=drive))
+    summary = get_drive_financial_summary(
+        drive, memberships=memberships, payments=payments, disbursements=all_disbursements,
+    )
 
     # Personal standing for logged-in member
     personal_row = next(
@@ -753,21 +769,14 @@ def member_drive_detail(request, drive_id):
 
     # Filter disbursements by category
     category_filter = request.GET.get('category', '').strip()
-    disbursements_qs = (
-        Disbursement.objects.filter(drive=drive)
-        .select_related('category')
-        .defer('receipt_image_data')
-    )
     selected_category_id = None
+    disbursements = all_disbursements
     if category_filter.isdigit():
         selected_category_id = int(category_filter)
-        disbursements_qs = disbursements_qs.filter(category_id=selected_category_id)
-    disbursements = list(disbursements_qs)
+        disbursements = [d for d in all_disbursements if d.category_id == selected_category_id]
 
-    my_payments = list(
-        Payment.objects.filter(drive=drive, membership=membership)
-    )
-    categories = list(ExpenseCategory.objects.all().order_by('name'))
+    my_payments = [p for p in payments if p.membership_id == membership.membership_id]
+    categories = get_expense_categories()
 
     return render(request, 'ledger/member_drive_detail.html', {
         'drive': drive,

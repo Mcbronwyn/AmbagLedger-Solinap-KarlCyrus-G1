@@ -42,6 +42,9 @@ class CollectionDrive(models.Model):
     class Meta:
         db_table = 'collection_drives'
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['section', 'status', 'deadline'], name='idx_drive_sec_status_due'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(target_amount__gt=Decimal('0.00')),
@@ -135,6 +138,10 @@ class Payment(models.Model):
     class Meta:
         db_table = 'payments'
         ordering = ['-payment_date', '-payment_id']
+        indexes = [
+            models.Index(fields=['drive', 'status'], name='idx_payment_drive_status'),
+            models.Index(fields=['membership', 'status'], name='idx_payment_member_status'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(amount_paid__gt=Decimal('0.00')),
@@ -256,6 +263,9 @@ class Disbursement(models.Model):
     class Meta:
         db_table = 'disbursements'
         ordering = ['-disbursement_date', '-created_at']
+        indexes = [
+            models.Index(fields=['drive', '-disbursement_date'], name='idx_disb_drive_date'),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(amount_spent__gt=Decimal('0.00')),

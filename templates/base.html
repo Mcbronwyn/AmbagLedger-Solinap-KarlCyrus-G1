@@ -11,6 +11,8 @@
 </head>
 <body>
     {% if user.is_authenticated %}
+    {% comment %}Link straight to the role dashboard to skip the /accounts/dashboard/ 302 hop.{% endcomment %}
+    {% if user.is_treasurer %}{% url 'accounts:treasurer_dashboard' as dashboard_url %}{% else %}{% url 'accounts:member_dashboard' as dashboard_url %}{% endif %}
     <script>
         try {
             if (localStorage.getItem('ambag_sidebar_collapsed') === '1') {
@@ -25,7 +27,7 @@
         <aside class="sidebar" id="appSidebar" aria-label="Main Navigation">
             <div class="sidebar-top">
                 <div class="sidebar-header">
-                    <a href="{% url 'home' %}" class="brand brand-label">
+                    <a href="{{ dashboard_url }}" class="brand brand-label">
                         <span class="brand-mark" aria-hidden="true">A</span>
                         <span>AmbagLedger</span>
                     </a>
@@ -39,7 +41,7 @@
 
                 {% with current_url=request.resolver_match.url_name %}
                 <nav class="sidebar-nav">
-                    <a href="{% url 'accounts:dashboard' %}"
+                    <a href="{{ dashboard_url }}"
                        class="sidebar-link {% if current_url == 'treasurer_dashboard' or current_url == 'member_dashboard' or current_url == 'dashboard' %}active{% endif %}"
                        title="Dashboard">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -161,7 +163,7 @@
                         <line x1="3" y1="18" x2="21" y2="18"></line>
                     </svg>
                 </button>
-                <a href="{% url 'home' %}" class="brand">
+                <a href="{{ dashboard_url }}" class="brand">
                     <span class="brand-mark" aria-hidden="true">A</span>
                     <span>AmbagLedger</span>
                 </a>

@@ -512,3 +512,205 @@ class LedgerFullWorkflowTests(TestCase):
         self.assertRedirects(res_mem_del, reverse('sections:section_detail', args=[self.section.section_id]))
         self.assertTrue(SectionMember.objects.filter(pk=self.membership1.pk).exists())
 
+
+class PerformanceQueryRegressionTests(TestCase):
+    """Guards against N+1 regressions, un-deferred receipt blobs, and extra round-trips."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+        self.treasurer = CustomUser.objects.create_user(
+            email='perf_treasurer@cit.edu',
+            password='Password123!',
+            full_name='Perf Treasurer',
+            role='TREASURER',
+        )
+        self.member = CustomUser.objects.create_user(
+            email='perf_member@cit.edu',
+            password='Password123!',
+            full_name='Perf Student',
+            role='MEMBER',
+        )
+        self.new_member = CustomUser.objects.create_user(
+            email='perf_empty_member@cit.edu',
+            password='Password123!',
+            full_name='Unenrolled Student',
+            role='MEMBER',
+        )
+        self.section = Section.objects.create(
+            treasurer=self.treasurer,
+            section_name='CSIT400-G1',
+            academic_term='1st Semester 2026-2027',
+        )
+        self.membership = SectionMember.objects.create(
+            section=self.section,
+            user=self.member,
+            student_id_number='24-9999-001',
+        )
+        self.category = ExpenseCategory.objects.first()
+        self.drives = []
+        for idx in range(5):
+            drive = CollectionDrive.objects.create(
+                section=self.section,
+                title=f'Drive {idx + 1}',
+                target_amount=Decimal('200.00'),
+                deadline=date(2026, 12, 10 + idx),
+                status=CollectionDrive.Status.ACTIVE,
+            )
+            Payment.objects.create(
+                drive=drive,
+                membership=self.membership,
+                amount_paid=Decimal('150.00'),
+            )
+            Disbursement.objects.create(
+                drive=drive,
+                category=self.category,
+                title=f'Expense {idx + 1}',
+                vendor_name='Campus Store',
+                amount_spent=Decimal('50.00'),
+                disbursement_date=date(2026, 12, 1),
+                receipt_image=f'r{idx}.png',
+                receipt_image_data=VALID_PNG_BYTES,
+                receipt_content_type='image/png',
+            )
+            self.drives.append(drive)
+
+    def test_dashboards_and_section_views_stay_within_query_budget(self):
+        self.client.force_login(self.treasurer)
+
+        # Treasurer dashboard: user + sections + annotated drives = 3 queries
+        with self.assertNumQueries(3):
+            res = self.client.get(reverse('accounts:treasurer_dashboard'))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context['total_collected'], Decimal('750.00'))
+        self.assertEqual(res.context['total_disbursed'], Decimal('250.00'))
+        self.assertEqual(res.context['cash_on_hand'], Decimal('500.00'))
+        # Sidebar dashboard link points directly to role dashboard (no 302 redirect hop)
+        self.assertContains(res, f'href="{reverse("accounts:treasurer_dashboard")}"')
+
+        # Section detail: user + section + memberships + annotated drives = 4 queries
+        with self.assertNumQueries(4):
+            res = self.client.get(reverse('sections:section_detail', args=[self.section.section_id]))
+        self.assertEqual(res.status_code, 200)
+
+        # Drive list: user + section (with active count) + annotated drives = 3 queries
+        with self.assertNumQueries(3):
+            res = self.client.get(reverse('ledger:drive_list', args=[self.section.section_id]))
+        self.assertEqual(res.status_code, 200)
+
+        # Member dashboard: user + memberships + annotated drives + personal paid = 4 queries
+        self.client.force_login(self.member)
+        with self.assertNumQueries(4):
+            res = self.client.get(reverse('accounts:member_dashboard'))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context['total_personal_paid'], Decimal('750.00'))
+        self.assertContains(res, f'href="{reverse("accounts:member_dashboard")}"')
+
+        # Member section detail: user + section (with active count) + membership + annotated drives = 4 queries
+        with self.assertNumQueries(4):
+            res = self.client.get(reverse('sections:member_section_detail', args=[self.section.section_id]))
+        self.assertEqual(res.status_code, 200)
+
+        # Unenrolled member short-circuits drive & payment queries: user + empty memberships = 2 queries
+        self.client.force_login(self.new_member)
+        with self.assertNumQueries(2):
+            res = self.client.get(reverse('accounts:member_dashboard'))
+        self.assertEqual(res.status_code, 200)
+
+    def test_drive_detail_reuses_fetched_rows_and_caches_categories(self):
+        from .services import get_expense_categories
+
+        drive = self.drives[0]
+        # Warm category cache
+        self.assertTrue(len(get_expense_categories()) >= 1)
+
+        # Treasurer drive detail: user + drive + payments + disbursements + memberships = 5 queries
+        self.client.force_login(self.treasurer)
+        with self.assertNumQueries(5):
+            res = self.client.get(reverse('ledger:drive_detail', args=[drive.drive_id]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context['summary']['total_collected'], Decimal('150.00'))
+        self.assertEqual(res.context['summary']['total_disbursed'], Decimal('50.00'))
+
+        # Member drive detail: user + drive + memberships + payments + disbursements = 5 queries
+        self.client.force_login(self.member)
+        with self.assertNumQueries(5):
+            res = self.client.get(reverse('ledger:member_drive_detail', args=[drive.drive_id]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context['personal_row']['paid'], Decimal('150.00'))
+
+        # Signal invalidates category cache when a new category is created
+        new_cat = ExpenseCategory.objects.create(name='Z-Fresh Category')
+        refreshed = get_expense_categories()
+        self.assertIn(new_cat.category_id, [c.category_id for c in refreshed])
+
+    def test_section_financial_report_is_constant_queries_and_defers_receipt_blobs(self):
+        self.client.force_login(self.treasurer)
+        report_url = reverse('ledger:section_report', args=[self.section.section_id])
+
+        # With 5 drives: user + section + memberships + drives + grouped payments + disbursements = 6 queries
+        with self.assertNumQueries(6):
+            res_five = self.client.get(report_url)
+        self.assertEqual(res_five.status_code, 200)
+        self.assertEqual(res_five.context['grand_collected'], Decimal('750.00'))
+        self.assertEqual(res_five.context['grand_disbursed'], Decimal('250.00'))
+        for disb in res_five.context['all_disbursements']:
+            self.assertIn('receipt_image_data', disb.get_deferred_fields())
+
+        # Adding 3 more drives must NOT increase the query count (O(1), not O(N))
+        for idx in range(5, 8):
+            extra_drive = CollectionDrive.objects.create(
+                section=self.section,
+                title=f'Drive {idx + 1}',
+                target_amount=Decimal('100.00'),
+                deadline=date(2026, 12, 20 + idx - 5),
+                status=CollectionDrive.Status.ACTIVE,
+            )
+            Payment.objects.create(
+                drive=extra_drive,
+                membership=self.membership,
+                amount_paid=Decimal('100.00'),
+            )
+            Disbursement.objects.create(
+                drive=extra_drive,
+                category=self.category,
+                title=f'Expense {idx + 1}',
+                vendor_name='Campus Store',
+                amount_spent=Decimal('25.00'),
+                disbursement_date=date(2026, 12, 2),
+                receipt_image=f'r{idx}.png',
+                receipt_image_data=VALID_PNG_BYTES,
+                receipt_content_type='image/png',
+            )
+
+        with self.assertNumQueries(6):
+            res_eight = self.client.get(report_url)
+        self.assertEqual(res_eight.status_code, 200)
+        self.assertEqual(res_eight.context['grand_collected'], Decimal('1050.00'))
+        self.assertEqual(res_eight.context['grand_disbursed'], Decimal('325.00'))
+
+    def test_disbursement_update_defers_receipt_bytes_and_preserves_existing_receipt(self):
+        disb = Disbursement.objects.filter(drive=self.drives[0]).first()
+        self.client.force_login(self.treasurer)
+        edit_url = reverse('ledger:disbursement_update', args=[disb.disbursement_id])
+
+        res_get = self.client.get(edit_url)
+        self.assertEqual(res_get.status_code, 200)
+        self.assertIn('receipt_image_data', res_get.context['disbursement'].get_deferred_fields())
+
+        # Editing metadata without re-uploading preserves the stored binary receipt
+        res_post = self.client.post(edit_url, {
+            'category': self.category.category_id,
+            'title': 'Updated Expense Title',
+            'vendor_name': 'Campus Store',
+            'amount_spent': '60.00',
+            'disbursement_date': '2026-12-01',
+            'notes': 'Keep existing receipt',
+        })
+        self.assertRedirects(res_post, reverse('ledger:drive_detail', args=[self.drives[0].drive_id]))
+        disb.refresh_from_db()
+        self.assertEqual(disb.title, 'Updated Expense Title')
+        self.assertEqual(bytes(disb.receipt_image_data), VALID_PNG_BYTES)
+
+
