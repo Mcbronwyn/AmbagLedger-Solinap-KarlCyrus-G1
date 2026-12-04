@@ -1,41 +1,46 @@
 {% extends 'base.html' %}
 
-{% block title %}Collection Drives – {{ section.section_name }} – AmbagLedger{% endblock %}
+{% block title %}Drives – {{ section.section_name }} – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'sections:section_detail' section.section_id %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to {{ section.section_name }}
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="dashboard-header" style="margin-bottom: 1rem;">
-        <div>
-            <span class="module-tag">F-04 · Collection Drive Management</span>
-            <h2 style="margin-top: 0.35rem;">{{ section.section_name }} — Collection Drives</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                {{ section.academic_term }} · {{ active_count }} active student{{ active_count|pluralize }} enrolled.
-            </p>
-        </div>
-        <div class="action-group">
-            <a href="{% url 'sections:section_detail' section.section_id %}" class="btn btn-inline btn-secondary">← Section</a>
-            <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-inline btn-secondary">Financial Report</a>
-            <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">+ New Collection Drive</a>
-        </div>
+<div class="page-bar">
+    <div class="page-bar-left">
+        <h1 class="page-title">{{ section.section_name }} — Drives</h1>
+        <div class="text-muted">{{ section.academic_term }} · {{ active_count }} active student{{ active_count|pluralize }}</div>
     </div>
+    <div class="action-group">
+        <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-inline btn-secondary">Report</a>
+        <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">New Drive</a>
+    </div>
+</div>
 
-    <div class="filter-bar" style="margin-bottom: 0.5rem;">
-        <span style="font-size: 0.8rem; font-weight: 600; color: var(--muted);">Filter:</span>
-        <a href="{% url 'ledger:drive_list' section.section_id %}" class="filter-pill {% if not status_filter %}active{% endif %}">All</a>
-        <a href="{% url 'ledger:drive_list' section.section_id %}?status=ACTIVE" class="filter-pill {% if status_filter == 'ACTIVE' %}active{% endif %}">Active</a>
-        <a href="{% url 'ledger:drive_list' section.section_id %}?status=CLOSED" class="filter-pill {% if status_filter == 'CLOSED' %}active{% endif %}">Closed</a>
+<div class="card">
+    <div class="dashboard-header">
+        <div class="filter-bar">
+            <a href="{% url 'ledger:drive_list' section.section_id %}" class="filter-pill {% if not status_filter %}active{% endif %}">All</a>
+            <a href="{% url 'ledger:drive_list' section.section_id %}?status=ACTIVE" class="filter-pill {% if status_filter == 'ACTIVE' %}active{% endif %}">Active</a>
+            <a href="{% url 'ledger:drive_list' section.section_id %}?status=CLOSED" class="filter-pill {% if status_filter == 'CLOSED' %}active{% endif %}">Closed</a>
+        </div>
     </div>
 
     {% if drives %}
-        <div style="overflow-x: auto;">
+        <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Drive Title</th>
-                        <th>Target / Student</th>
-                        <th>Collection Progress</th>
-                        <th>Disbursed</th>
-                        <th>Available Cash</th>
+                        <th>Drive</th>
+                        <th>Progress</th>
+                        <th>Spent</th>
+                        <th>Cash Left</th>
                         <th>Deadline</th>
                         <th>Status</th>
                         <th>Actions</th>
@@ -46,29 +51,29 @@
                         <tr>
                             <td>
                                 <strong>{{ drive.title }}</strong>
-                                {% if drive.purpose %}
-                                    <div style="font-size: 0.8rem; color: var(--muted); max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ drive.purpose }}</div>
-                                {% endif %}
+                                <div class="text-subtle">PHP {{ drive.target_amount|floatformat:2 }} / student</div>
                             </td>
-                            <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
                             <td>
-                                <div><strong>PHP {{ drive.calc_collected|floatformat:2 }}</strong> <span style="color: var(--muted); font-size: 0.8rem;">/ {{ drive.calc_expected|floatformat:2 }} ({{ drive.calc_pct }}%)</span></div>
-                                <div class="progress-track" style="margin-top: 0.3rem; max-width: 150px;">
-                                    <div class="progress-fill" style="width: {{ drive.calc_pct }}%;"></div>
+                                <div class="capsule-inline">
+                                    <div class="capsule-track-sm">
+                                        <div class="capsule-fill" style="width: {{ drive.calc_pct }}%;"></div>
+                                    </div>
+                                    <span class="capsule-pct-sm">{{ drive.calc_pct }}%</span>
                                 </div>
+                                <div class="text-subtle" style="margin-top: 0.18rem;">PHP {{ drive.calc_collected|floatformat:2 }} / {{ drive.calc_expected|floatformat:2 }}</div>
                             </td>
-                            <td>PHP {{ drive.calc_disbursed|floatformat:2 }}</td>
-                            <td><strong>PHP {{ drive.calc_available|floatformat:2 }}</strong></td>
-                            <td style="color: var(--muted);">{{ drive.deadline|date:"M d, Y" }}</td>
+                            <td class="num-cell">PHP {{ drive.calc_disbursed|floatformat:2 }}</td>
+                            <td class="num-cell"><strong>PHP {{ drive.calc_available|floatformat:2 }}</strong></td>
+                            <td class="text-muted num-cell">{{ drive.deadline|date:"M d, Y" }}</td>
                             <td>
                                 <span class="role-badge {% if drive.is_active %}status-active{% else %}status-closed{% endif %}">
                                     {{ drive.status }}
                                 </span>
                             </td>
                             <td>
-                                <div class="action-group">
-                                    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline">Open</a>
-                                    <a href="{% url 'ledger:drive_update' drive.drive_id %}" class="btn btn-inline btn-secondary">Edit</a>
+                                <div class="table-actions">
+                                    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-sm">Open</a>
+                                    <a href="{% url 'ledger:drive_update' drive.drive_id %}" class="btn btn-sm btn-secondary">Edit</a>
                                 </div>
                             </td>
                         </tr>
@@ -77,12 +82,9 @@
             </table>
         </div>
     {% else %}
-        <div style="text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 1rem;">
-            <h3 style="margin-bottom: 0.4rem;">No Collection Drives Found</h3>
-            <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 1.1rem;">
-                Create a contribution campaign to start logging physical cash payments and disbursements.
-            </p>
-            <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">+ Create Collection Drive</a>
+        <div class="empty-state">
+            <p>No collection drives found.</p>
+            <a href="{% url 'ledger:drive_create' section.section_id %}" class="btn btn-inline">New Drive</a>
         </div>
     {% endif %}
 </div>

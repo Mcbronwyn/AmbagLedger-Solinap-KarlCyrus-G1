@@ -2,29 +2,38 @@
 
 {% block title %}Delete {{ drive.title }} – AmbagLedger{% endblock %}
 
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to {{ drive.title }}
+    </a>
+</div>
+{% endblock %}
+
 {% block content %}
-<div class="card form-card">
-    <span class="module-tag" style="color: var(--error-text); background: var(--error-bg); border-color: #fecaca;">
-        Confirm Deletion (BR-16)
-    </span>
-    <h2 style="margin-top: 0.4rem; margin-bottom: 0.5rem;">Delete Collection Drive?</h2>
-    <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1rem;">
-        You are about to permanently delete <strong>{{ drive.title }}</strong> from
-        <strong>{{ section.section_name }}</strong> (Target: PHP {{ drive.target_amount|floatformat:2 }} per student).
-    </p>
+<div class="card form-card card-danger">
+    <h1 class="page-title" style="font-size: 1.28rem; margin-bottom: 1rem;">Delete Drive?</h1>
+
+    <div class="confirm-summary">
+        <div><strong>{{ drive.title }}</strong></div>
+        <div class="text-muted" style="margin-top: 0.25rem;">
+            {{ section.section_name }} · PHP {{ drive.target_amount|floatformat:2 }} / student
+        </div>
+    </div>
 
     {% if payment_count or disbursement_count %}
-        <div class="alert alert-error" style="margin-bottom: 1rem;">
-            This drive has <strong>{{ payment_count }}</strong> payment record{{ payment_count|pluralize }} and
-            <strong>{{ disbursement_count }}</strong> disbursement record{{ disbursement_count|pluralize }}.
-            Per <strong>BR-16</strong>, drives with recorded transactions cannot be deleted — close the drive instead to preserve audit integrity.
+        <div class="alert alert-error" role="alert" style="margin-bottom: 1rem;">
+            <div class="alert-body">
+                Has {{ payment_count }} payment{{ payment_count|pluralize }} and {{ disbursement_count }} disbursement{{ disbursement_count|pluralize }}. Close the drive instead.
+            </div>
         </div>
     {% endif %}
 
     <form method="post">
         {% csrf_token %}
         <div class="action-group">
-            <button type="submit" class="btn btn-inline btn-danger">Yes, Delete Drive</button>
+            <button type="submit" class="btn btn-inline btn-danger">Delete Drive</button>
             <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline btn-secondary">Cancel</a>
         </div>
     </form>
