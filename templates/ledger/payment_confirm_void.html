@@ -2,29 +2,31 @@
 
 {% block title %}Void Payment #{{ payment.payment_id }} – AmbagLedger{% endblock %}
 
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to {{ drive.title }}
+    </a>
+</div>
+{% endblock %}
+
 {% block content %}
-<div class="card form-card">
-    <span class="module-tag" style="color: var(--error-text); background: var(--error-bg); border-color: #fecaca;">
-        F-06 · Auditable Transaction Void (BR-11)
-    </span>
-    <h2 style="margin-top: 0.4rem; margin-bottom: 0.5rem;">Void Cash Payment #{{ payment.payment_id }}?</h2>
-    <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1rem;">
-        You are about to mark the payment of <strong>PHP {{ payment.amount_paid|floatformat:2 }}</strong> from
-        <strong>{{ payment.membership.user.full_name }}</strong> (<code>{{ payment.membership.student_id_number }}</code>)
-        under <strong>{{ drive.title }}</strong> as <strong>VOID</strong>.
-        The record will remain permanently visible in the audit log, and student arrears and drive totals will recalculate immediately.
-    </p>
+<div class="card form-card card-danger">
+    <h1 class="page-title" style="font-size: 1.28rem; margin-bottom: 1rem;">Void Payment #{{ payment.payment_id }}?</h1>
+
+    <div class="confirm-summary">
+        <div><strong>PHP {{ payment.amount_paid|floatformat:2 }}</strong> · {{ payment.membership.user.full_name }} (<code>{{ payment.membership.student_id_number }}</code>)</div>
+        <div class="text-muted" style="margin-top: 0.25rem;">{{ drive.title }}</div>
+    </div>
 
     <form method="post" novalidate>
         {% csrf_token %}
 
         {% for field in form %}
-            <div class="form-group">
+            <div class="form-group {% if field.errors %}is-invalid{% endif %}">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
-                {% if field.help_text %}
-                    <small class="help-text">{{ field.help_text }}</small>
-                {% endif %}
                 {% if field.errors %}
                     <ul class="field-errors">
                         {% for error in field.errors %}
@@ -35,8 +37,8 @@
             </div>
         {% endfor %}
 
-        <div class="action-group" style="margin-top: 1.25rem;">
-            <button type="submit" class="btn btn-inline btn-danger">Confirm Void Payment</button>
+        <div class="action-group" style="margin-top: 1.2rem;">
+            <button type="submit" class="btn btn-inline btn-danger">Confirm Void</button>
             <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline btn-secondary">Cancel</a>
         </div>
     </form>

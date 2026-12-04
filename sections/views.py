@@ -93,7 +93,7 @@ def section_detail(request, section_id):
     active_count = sum(1 for m in memberships if m.is_active)
 
     from ledger.services import get_annotated_section_drives
-    drives, _ = get_annotated_section_drives(section)
+    drives, _ = get_annotated_section_drives(section, active_count=active_count)
 
     return render(request, 'sections/section_detail.html', {
         'section': section,
@@ -300,18 +300,25 @@ def join_section(request):
 @login_required
 @member_required
 def member_section_detail(request, section_id):
-    section = get_object_or_404(Section.objects.select_related('treasurer'), section_id=section_id)
+    section = get_object_or_404(
+        Section.objects.select_related('treasurer').annotate(
+            annotated_active_count=Count('memberships', filter=Q(memberships__is_active=True)),
+        ),
+        section_id=section_id,
+    )
     membership = SectionMember.objects.filter(section=section, user=request.user).first()
     if not membership:
         return render(request, '403.html', {'required_role': 'Enrolled Class Member'}, status=403)
 
     from ledger.services import get_annotated_section_drives
-    drives, _ = get_annotated_section_drives(section)
+    drives, active_count = get_annotated_section_drives(
+        section, active_count=section.annotated_active_count,
+    )
 
     return render(request, 'sections/member_section_detail.html', {
         'section': section,
         'membership': membership,
-        'active_count': section.active_member_count,
+        'active_count': active_count,
         'max_students': MAX_ACTIVE_STUDENTS,
         'drives': drives,
     })

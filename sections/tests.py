@@ -232,8 +232,8 @@ class SectionWorkspaceHardeningTests(TestCase):
             )
 
         self.client.force_login(self.treasurer1)
-        # Session + user auth + annotated sections list query = 3 queries (constant regardless of section count)
-        with self.assertNumQueries(3):
+        # User auth + annotated sections list query = 2 queries (signed cookie sessions skip django_session)
+        with self.assertNumQueries(2):
             res = self.client.get(reverse('sections:section_list'))
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, f'1 / {MAX_ACTIVE_STUDENTS}')

@@ -1,103 +1,100 @@
 {% extends 'base.html' %}
 
-{% block title %}Member Dashboard – AmbagLedger{% endblock %}
+{% block title %}Dashboard – AmbagLedger{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 1.5rem;">
+<div class="page-bar">
+    <h1 class="page-title">Dashboard</h1>
+    <div class="action-group">
+        <a href="{% url 'ledger:member_payment_history' %}" class="btn btn-inline btn-secondary">Payment History</a>
+        <a href="{% url 'sections:join_section' %}" class="btn btn-inline">Join Section</a>
+    </div>
+</div>
+
+<div class="card card-gap collection-hero">
+    <div class="collection-hero-top">
+        <div class="collection-hero-identity">
+            <div class="user-avatar" aria-hidden="true">{{ user.full_name|slice:":1"|upper }}</div>
+            <div>
+                <div class="greeting-name">Hello, {{ user.full_name }}</div>
+                <div class="kpi-sub">{{ memberships|length }} section{{ memberships|length|pluralize }}</div>
+            </div>
+        </div>
+        <div class="collection-hero-stats">
+            <div class="collection-stat-item">
+                <span class="kpi-label">Active Drives</span>
+                <span class="collection-stat-value">{{ active_drives|length }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <div class="collection-hero-amount-row" style="margin-bottom: 0.55rem;">
+            <div>
+                <span class="collection-hero-figure">PHP {{ total_personal_paid|floatformat:2 }}</span>
+                <span class="collection-hero-target">paid of PHP {{ total_personal_expected|floatformat:2 }}</span>
+            </div>
+            <span class="capsule-pct">{{ personal_pct }}%</span>
+        </div>
+        <div class="capsule-bar-row">
+            <div class="capsule-track" role="progressbar" aria-valuenow="{{ personal_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Personal contribution progress">
+                <div class="capsule-fill" style="width: {{ personal_pct }}%;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
     <div class="dashboard-header">
-        <div>
-            <h1 style="font-size: 1.5rem; margin-bottom: 0.25rem;">Member Dashboard</h1>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                Join class sections via invite code, verify your cash contributions, and inspect class disbursements &amp; receipt photos.
-            </p>
-        </div>
-        <a href="{% url 'sections:join_section' %}" class="btn btn-inline">+ Join Class Section</a>
+        <h2 class="section-heading">Active Drives</h2>
+        <a href="{% url 'sections:member_section_list' %}" class="btn btn-sm btn-ghost">All Sections</a>
     </div>
-</div>
 
-<div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="kpi-label">Joined Sections</div>
-        <div class="kpi-value">{{ memberships|length }}</div>
-        <div class="kpi-sub">Enrolled class workspaces</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Active Drives</div>
-        <div class="kpi-value">{{ active_drives|length }}</div>
-        <div class="kpi-sub">Open contribution campaigns</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">My Total Contributions</div>
-        <div class="kpi-value" style="color: var(--primary);">PHP {{ total_personal_paid|floatformat:2 }}</div>
-        <div class="kpi-sub">Verified valid cash payments</div>
-    </div>
-</div>
-
-{% if active_drives %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="dashboard-header" style="margin-bottom: 0.5rem;">
-        <div>
-            <span class="module-tag">F-09 · Transparency Feed</span>
-            <h2 style="font-size: 1.15rem; margin-top: 0.3rem;">Active Collection Drives</h2>
-        </div>
-        <a href="{% url 'sections:member_section_list' %}" class="btn btn-inline btn-secondary">All My Sections</a>
-    </div>
-    <div style="overflow-x: auto;">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th>Drive Title</th>
-                    <th>Section</th>
-                    <th>Target / Student</th>
-                    <th>Deadline</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for drive in active_drives %}
+    {% if active_drives %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <td><strong>{{ drive.title }}</strong></td>
-                        <td>{{ drive.section.section_name }}</td>
-                        <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
-                        <td style="color: var(--muted);">{{ drive.deadline|date:"M d, Y" }}</td>
-                        <td>
-                            <a href="{% url 'ledger:member_drive_detail' drive.drive_id %}" class="btn btn-inline">Inspect Transparency Ledger</a>
-                        </td>
+                        <th>Drive</th>
+                        <th>Section</th>
+                        <th>Class Progress</th>
+                        <th>Deadline</th>
+                        <th>Ledger</th>
                     </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-{% endif %}
-
-<div class="section-label">Transparency &amp; Onboarding Modules</div>
-<div class="grid">
-    <div class="module-card is-active">
-        <div>
-            <div class="module-header">
-                <span class="module-tag">F-03 &amp; F-09</span>
-            </div>
-            <h3>My Class Section Workspaces</h3>
-            <p style="margin-bottom: 1.15rem;">Open your enrolled sections to track drive progress bars, Paid/Partial/Pending standings, and receipt-backed expenses.</p>
+                </thead>
+                <tbody>
+                    {% for drive in active_drives %}
+                        <tr>
+                            <td>
+                                <strong>{{ drive.title }}</strong>
+                                <div class="text-subtle">PHP {{ drive.target_amount|floatformat:2 }} / student</div>
+                            </td>
+                            <td>{{ drive.section.section_name }}</td>
+                            <td>
+                                <div class="capsule-inline">
+                                    <div class="capsule-track-sm">
+                                        <div class="capsule-fill" style="width: {{ drive.calc_pct }}%;"></div>
+                                    </div>
+                                    <span class="capsule-pct-sm">{{ drive.calc_pct }}%</span>
+                                </div>
+                                <div class="text-subtle" style="margin-top: 0.2rem;">PHP {{ drive.calc_collected|floatformat:2 }} / {{ drive.calc_expected|floatformat:2 }}</div>
+                            </td>
+                            <td class="text-muted" style="white-space: nowrap;">{{ drive.deadline|date:"M d, Y" }}</td>
+                            <td>
+                                <div class="table-actions">
+                                    <a href="{% url 'ledger:member_drive_detail' drive.drive_id %}" class="btn btn-sm">View Ledger</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-        <div class="action-group">
-            <a href="{% url 'sections:member_section_list' %}" class="btn btn-inline">My Sections</a>
-            <a href="{% url 'sections:join_section' %}" class="btn btn-inline btn-secondary">+ Join via Code</a>
+    {% else %}
+        <div class="empty-state">
+            <p>No active drives yet.</p>
+            <a href="{% url 'sections:join_section' %}" class="btn btn-inline">Join a Section</a>
         </div>
-    </div>
-
-    <div class="module-card is-active">
-        <div>
-            <div class="module-header">
-                <span class="module-tag">Personal Audit Log</span>
-            </div>
-            <h3>My Payment History</h3>
-            <p style="margin-bottom: 1.15rem;">Review a chronological history of every cash installment logged under your student ID across all class sections.</p>
-        </div>
-        <div class="action-group">
-            <a href="{% url 'ledger:member_payment_history' %}" class="btn btn-inline btn-secondary">View Payment History</a>
-        </div>
-    </div>
+    {% endif %}
 </div>
 {% endblock %}

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -106,6 +107,35 @@ if IS_TESTING:
         'django.contrib.auth.hashers.MD5PasswordHasher',
     ]
 else:
+    # Django 5.2 native psycopg connection pool. The database is a remote Supabase
+    # pooler reached over TLS, so opening a connection costs a full TCP + TLS +
+    # auth handshake. CONN_MAX_AGE only reuses connections per thread, and both
+    # `runserver` and gthread workers handle requests on fresh threads, so without
+    # a process-wide pool almost every page click paid that handshake again.
+    DB_USE_POOL = (
+        os.environ.get('DB_USE_POOL', 'True').strip().lower() in ('true', '1', 'yes')
+        and importlib.util.find_spec('psycopg_pool') is not None
+    )
+
+    _db_options = {
+        'sslmode': os.environ.get('DB_SSLMODE', 'require'),
+        # TCP keepalives stop idle pooled connections from being silently dropped
+        # by NAT gateways / load balancers between the app and Supabase.
+        'keepalives': 1,
+        'keepalives_idle': 30,
+        'keepalives_interval': 10,
+        'keepalives_count': 3,
+    }
+    if DB_USE_POOL:
+        _db_options['pool'] = {
+            'min_size': int(os.environ.get('DB_POOL_MIN_SIZE', '1')),
+            'max_size': int(os.environ.get('DB_POOL_MAX_SIZE', '4')),
+            'timeout': float(os.environ.get('DB_POOL_TIMEOUT', '10')),
+            # Recycle connections regularly so a server-side disconnect never lingers.
+            'max_idle': float(os.environ.get('DB_POOL_MAX_IDLE', '120')),
+            'max_lifetime': float(os.environ.get('DB_POOL_MAX_LIFETIME', '600')),
+        }
+
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -114,13 +144,31 @@ else:
             'PASSWORD': os.environ.get('DB_PASSWORD'),
             'HOST': os.environ.get('DB_HOST'),
             'PORT': os.environ.get('DB_PORT', '5432'),
-            'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '60')),
-            'CONN_HEALTH_CHECKS': True,
-            'OPTIONS': {
-                'sslmode': os.environ.get('DB_SSLMODE', 'require'),
-            },
+            # The pool manages connection lifetime itself; Django requires 0 here.
+            'CONN_MAX_AGE': 0 if DB_USE_POOL else int(os.environ.get('DB_CONN_MAX_AGE', '60')),
+            # With pooling, a health check is an extra network round-trip on every
+            # request. Leave it off by default (keepalives + max_idle/max_lifetime
+            # cover stale connections); set DB_CONN_HEALTH_CHECKS=True to re-enable.
+            'CONN_HEALTH_CHECKS': os.environ.get(
+                'DB_CONN_HEALTH_CHECKS', 'False' if DB_USE_POOL else 'True'
+            ).strip().lower() in ('true', '1', 'yes'),
+            'OPTIONS': _db_options,
         }
     }
+
+
+# Cache (per-process, in-memory) for small, rarely-changing lookup data such as
+# expense categories. No extra infrastructure required.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'ambagledger-default',
+    }
+}
+
+# Sessions live in an HMAC-signed, HttpOnly cookie instead of the django_session
+# table, removing one remote database query from every authenticated request.
+SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
 
 # Password validation

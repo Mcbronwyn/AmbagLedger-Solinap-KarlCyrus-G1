@@ -1,43 +1,42 @@
 {% extends 'base.html' %}
 
-{% block title %}My Payment History – AmbagLedger{% endblock %}
+{% block title %}Payments – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'accounts:member_dashboard' %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="dashboard-header">
-        <div>
-            <span class="module-tag">Personal Audit Ledger</span>
-            <h2 style="margin-top: 0.35rem;">My Payment History</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                Complete chronological record of all cash payments logged under your account across all class sections.
-            </p>
-        </div>
-        <a href="{% url 'accounts:member_dashboard' %}" class="btn btn-inline btn-secondary">← Dashboard</a>
-    </div>
+<div class="page-bar">
+    <h1 class="page-title">Payment History</h1>
 </div>
 
 <div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="kpi-label">Total Valid Contributions</div>
-        <div class="kpi-value" style="color: var(--primary);">PHP {{ total_valid_paid|floatformat:2 }}</div>
-        <div class="kpi-sub">{{ valid_count }} valid receipt{{ valid_count|pluralize }}</div>
+    <div class="kpi-card kpi-card-primary">
+        <div class="kpi-label">Total Valid</div>
+        <div class="kpi-value">PHP {{ total_valid_paid|floatformat:2 }}</div>
+        <div class="kpi-sub">{{ valid_count }} record{{ valid_count|pluralize }}</div>
     </div>
     <div class="kpi-card">
-        <div class="kpi-label">Voided Entries</div>
+        <div class="kpi-label">Voided</div>
         <div class="kpi-value">{{ void_count }}</div>
-        <div class="kpi-sub">Retained for audit transparency</div>
     </div>
 </div>
 
 <div class="card">
     {% if payments %}
-        <div style="overflow-x: auto;">
+        <div class="table-wrap" style="margin-top: 0;">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Date Logged</th>
+                        <th>Date</th>
                         <th>Section</th>
-                        <th>Collection Drive</th>
+                        <th>Drive</th>
                         <th>Amount</th>
                         <th>Status</th>
                         <th>Notes</th>
@@ -45,8 +44,8 @@
                 </thead>
                 <tbody>
                     {% for p in payments %}
-                        <tr {% if not p.is_valid %}style="opacity: 0.72;"{% endif %}>
-                            <td style="color: var(--muted); white-space: nowrap;">{{ p.payment_date|date:"M d, Y g:i A" }}</td>
+                        <tr {% if not p.is_valid %}class="is-void"{% endif %}>
+                            <td class="text-muted" style="white-space: nowrap;">{{ p.payment_date|date:"M d, Y g:i A" }}</td>
                             <td>{{ p.drive.section.section_name }}</td>
                             <td>
                                 <a href="{% url 'ledger:member_drive_detail' p.drive_id %}" style="color: var(--primary); font-weight: 600; text-decoration: none;">
@@ -59,15 +58,15 @@
                                     {{ p.status }}
                                 </span>
                             </td>
-                            <td style="color: var(--muted); font-size: 0.85rem;">{{ p.notes|default:"—" }}</td>
+                            <td class="text-muted" style="font-size: 0.84rem;">{{ p.notes|default:"—" }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     {% else %}
-        <div style="text-align: center; padding: 2.25rem 1rem; border: 1px dashed var(--border); border-radius: 8px;">
-            <p style="color: var(--muted); font-size: 0.92rem;">No cash payments have been logged under your account yet.</p>
+        <div class="empty-state" style="margin-top: 0;">
+            <p style="margin-bottom: 0;">No cash payments logged yet.</p>
         </div>
     {% endif %}
 </div>

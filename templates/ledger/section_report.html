@@ -1,193 +1,242 @@
 {% extends 'base.html' %}
 
-{% block title %}Financial Ledger Summary – {{ section.section_name }} – AmbagLedger{% endblock %}
+{% block title %}Financial Audit Report – {{ section.section_name }} – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'sections:section_detail' section.section_id %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to {{ section.section_name }}
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="dashboard-header">
+<div class="page-bar">
+    <div class="page-bar-left">
+        <h1 class="page-title">{{ section.section_name }} — Financial Audit Report</h1>
+        <div class="text-muted">{{ section.academic_term }} · {{ section.treasurer.full_name }}</div>
+    </div>
+    <div class="action-group">
+        <a href="{% url 'ledger:section_report_csv' section.section_id %}" class="btn btn-inline">Download CSV</a>
+    </div>
+</div>
+
+<div class="card card-gap collection-hero">
+    <div class="collection-hero-top">
         <div>
-            <span class="module-tag">F-10 · Semester Financial Ledger Summary</span>
-            <h2 style="margin-top: 0.35rem;">{{ section.section_name }} — Financial Audit Report</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                {{ section.academic_term }} · Treasurer: <strong>{{ section.treasurer.full_name }}</strong>
-            </p>
-        </div>
-        <div class="action-group">
-            <a href="{% url 'sections:section_detail' section.section_id %}" class="btn btn-inline btn-secondary">← Section</a>
-            <a href="{% url 'ledger:section_report_csv' section.section_id %}" class="btn btn-inline">Download CSV Ledger</a>
-        </div>
-    </div>
-</div>
-
-<div class="kpi-grid">
-    <div class="kpi-card">
-        <div class="kpi-label">Expected Total</div>
-        <div class="kpi-value">PHP {{ grand_expected|floatformat:2 }}</div>
-        <div class="kpi-sub">Across {{ drives|length }} drive{{ drives|length|pluralize }}</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Total Collected</div>
-        <div class="kpi-value" style="color: var(--primary);">PHP {{ grand_collected|floatformat:2 }}</div>
-        <div class="kpi-sub">{{ grand_collection_pct }}% collection rate</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Outstanding Arrears</div>
-        <div class="kpi-value">PHP {{ grand_arrears|floatformat:2 }}</div>
-        <div class="kpi-sub">Remaining student balances</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Total Disbursed</div>
-        <div class="kpi-value">PHP {{ grand_disbursed|floatformat:2 }}</div>
-        <div class="kpi-sub">{{ all_disbursements|length }} verified receipt{{ all_disbursements|length|pluralize }}</div>
-    </div>
-    <div class="kpi-card">
-        <div class="kpi-label">Net Cash on Hand</div>
-        <div class="kpi-value">PHP {{ grand_available|floatformat:2 }}</div>
-        <div class="kpi-sub">Ending section fund balance</div>
-    </div>
-</div>
-
-<div class="card" style="margin-bottom: 1.5rem;">
-    <span class="module-tag">Collection Drives Breakdown</span>
-    <h3 style="margin-top: 0.3rem;">Per-Drive Reconciliation</h3>
-    {% if drives %}
-        <div style="overflow-x: auto;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Drive</th>
-                        <th>Status</th>
-                        <th>Target</th>
-                        <th>Collected</th>
-                        <th>Arrears</th>
-                        <th>Disbursed</th>
-                        <th>Cash on Hand</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in drives %}
-                        <tr>
-                            <td><a href="{% url 'ledger:drive_detail' item.drive.drive_id %}" style="color: var(--primary); font-weight: 600; text-decoration: none;">{{ item.drive.title }}</a></td>
-                            <td><span class="role-badge {% if item.drive.is_active %}status-active{% else %}status-closed{% endif %}">{{ item.drive.status }}</span></td>
-                            <td>PHP {{ item.drive.target_amount|floatformat:2 }}</td>
-                            <td><strong>PHP {{ item.total_collected|floatformat:2 }}</strong></td>
-                            <td>PHP {{ item.total_arrears|floatformat:2 }}</td>
-                            <td>PHP {{ item.total_disbursed|floatformat:2 }}</td>
-                            <td><strong>PHP {{ item.available_balance|floatformat:2 }}</strong></td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <p style="color: var(--muted); font-size: 0.9rem; margin-top: 0.75rem;">No collection drives in this section yet.</p>
-    {% endif %}
-</div>
-
-<div class="card" style="margin-bottom: 1.5rem;">
-    <span class="module-tag">Student Arrears Summary</span>
-    <h3 style="margin-top: 0.3rem;">Cumulative Student Standing</h3>
-    {% if student_summaries %}
-        <div style="overflow-x: auto;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Student Name</th>
-                        <th>Student ID</th>
-                        <th>Roster Status</th>
-                        <th>Expected Total</th>
-                        <th>Total Paid</th>
-                        <th>Remaining Arrears</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in student_summaries %}
-                        <tr>
-                            <td><strong>{{ s.membership.user.full_name }}</strong></td>
-                            <td><code>{{ s.membership.student_id_number }}</code></td>
-                            <td>
-                                {% if s.membership.is_active %}
-                                    <span class="role-badge status-active">ACTIVE</span>
-                                {% else %}
-                                    <span class="role-badge status-void">REMOVED</span>
-                                {% endif %}
-                            </td>
-                            <td>PHP {{ s.expected|floatformat:2 }}</td>
-                            <td><strong>PHP {{ s.paid|floatformat:2 }}</strong></td>
-                            <td>PHP {{ s.arrears|floatformat:2 }}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <p style="color: var(--muted); font-size: 0.9rem; margin-top: 0.75rem;">No students enrolled in this section yet.</p>
-    {% endif %}
-</div>
-
-{% if category_breakdown %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <span class="module-tag">Disbursements by Category</span>
-    <h3 style="margin-top: 0.3rem; margin-bottom: 1rem;">Categorized Expenditure Chart</h3>
-    <div style="display: flex; flex-direction: column; gap: 0.85rem;">
-        {% for row in category_breakdown %}
+            <div class="kpi-label" style="margin-bottom: 0.25rem;">Collection Progress</div>
             <div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 0.25rem;">
-                    <span><strong>{{ row.category__name }}</strong></span>
-                    <span>PHP {{ row.total_spent|floatformat:2 }} ({{ row.share_pct }}%)</span>
-                </div>
-                <div class="progress-track">
-                    <div class="progress-fill" style="width: {{ row.share_pct }}%;"></div>
+                <span class="collection-hero-figure">PHP {{ grand_collected|floatformat:2 }}</span>
+                <span class="collection-hero-target">collected of PHP {{ grand_expected|floatformat:2 }}</span>
+            </div>
+        </div>
+        <div class="collection-hero-stats">
+            <div class="collection-stat-item">
+                <span class="kpi-label">Unpaid</span>
+                <span class="collection-stat-value">PHP {{ grand_arrears|floatformat:2 }}</span>
+            </div>
+            <div class="collection-stat-item">
+                <span class="kpi-label">Spent</span>
+                <span class="collection-stat-value">PHP {{ grand_disbursed|floatformat:2 }}</span>
+            </div>
+            <div class="collection-stat-item">
+                <span class="kpi-label">Cash Left</span>
+                <span class="collection-stat-value">PHP {{ grand_available|floatformat:2 }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="capsule-bar-row">
+        <div class="capsule-track" role="progressbar" aria-valuenow="{{ grand_collection_pct }}" aria-valuemin="0" aria-valuemax="100" aria-label="Section collection progress">
+            <div class="capsule-fill" style="width: {{ grand_collection_pct }}%;"></div>
+        </div>
+        <span class="capsule-pct">{{ grand_collection_pct }}%</span>
+    </div>
+</div>
+
+<div data-tabs>
+    <div class="segmented-bar">
+        <div class="segmented-control" role="tablist" aria-label="Financial report sections">
+            <button type="button" class="segmented-tab is-active" role="tab" aria-selected="true" tabindex="0" data-tab-target="overview">
+                Overview <span class="segmented-count">{{ drives|length }}</span>
+            </button>
+            <button type="button" class="segmented-tab" role="tab" aria-selected="false" tabindex="-1" data-tab-target="students">
+                Student Standing <span class="segmented-count">{{ student_summaries|length }}</span>
+            </button>
+            <button type="button" class="segmented-tab" role="tab" aria-selected="false" tabindex="-1" data-tab-target="disbursements">
+                Disbursements <span class="segmented-count">{{ all_disbursements|length }}</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-tab-panel="overview">
+        <div class="{% if category_breakdown %}report-overview-grid{% endif %}">
+            <div class="card">
+                <h2 class="section-heading">Drives</h2>
+                {% if drives %}
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Drive</th>
+                                    <th>Status</th>
+                                    <th>Collected</th>
+                                    <th>Disbursed</th>
+                                    <th>Cash</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in drives %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'ledger:drive_detail' item.drive.drive_id %}" style="color: var(--primary); font-weight: 600; text-decoration: none;">{{ item.drive.title }}</a>
+                                            <div class="text-subtle">Target PHP {{ item.drive.target_amount|floatformat:2 }} · Unpaid PHP {{ item.total_arrears|floatformat:2 }}</div>
+                                        </td>
+                                        <td><span class="role-badge {% if item.drive.is_active %}status-active{% else %}status-closed{% endif %}">{{ item.drive.status }}</span></td>
+                                        <td class="num-cell"><strong>PHP {{ item.total_collected|floatformat:2 }}</strong></td>
+                                        <td class="num-cell">PHP {{ item.total_disbursed|floatformat:2 }}</td>
+                                        <td class="num-cell"><strong>PHP {{ item.available_balance|floatformat:2 }}</strong></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <p style="margin-bottom: 0;">No collection drives yet.</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if category_breakdown %}
+            <div class="card">
+                <h2 class="section-heading">Expense Breakdown</h2>
+                <div class="breakdown-list">
+                    {% for row in category_breakdown %}
+                        <div>
+                            <div class="breakdown-row-head">
+                                <span><strong>{{ row.category__name }}</strong></span>
+                                <span class="num-cell">PHP {{ row.total_spent|floatformat:2 }} ({{ row.share_pct }}%)</span>
+                            </div>
+                            <div class="capsule-track-sm">
+                                <div class="capsule-fill" style="width: {{ row.share_pct }}%;"></div>
+                            </div>
+                        </div>
+                    {% endfor %}
                 </div>
             </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-
-<div class="card">
-    <span class="module-tag">Disbursement Audit Feed</span>
-    <h3 style="margin-top: 0.3rem;">All Recorded Outward Expenses</h3>
-    {% if all_disbursements %}
-        <div style="overflow-x: auto;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Drive</th>
-                        <th>Expense &amp; Vendor</th>
-                        <th>Category</th>
-                        <th>Amount</th>
-                        <th>Receipt</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for d in all_disbursements %}
-                        <tr>
-                            <td style="color: var(--muted); white-space: nowrap;">{{ d.disbursement_date|date:"M d, Y" }}</td>
-                            <td>{{ d.drive.title }}</td>
-                            <td>
-                                <strong>{{ d.title }}</strong>
-                                <div style="font-size: 0.8rem; color: var(--muted);">{{ d.vendor_name }}</div>
-                            </td>
-                            <td><span class="module-tag">{{ d.category.name }}</span></td>
-                            <td><strong>PHP {{ d.amount_spent|floatformat:2 }}</strong></td>
-                            <td>
-                                <button type="button"
-                                        class="btn btn-inline btn-secondary"
-                                        data-receipt-url="{% url 'ledger:disbursement_receipt' d.disbursement_id %}"
-                                        data-receipt-title="{{ d.title }} — PHP {{ d.amount_spent|floatformat:2 }}"
-                                        data-receipt-meta="Vendor: {{ d.vendor_name }} · Date: {{ d.disbursement_date|date:'M d, Y' }}">
-                                    Inspect
-                                </button>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+            {% endif %}
         </div>
-    {% else %}
-        <p style="color: var(--muted); font-size: 0.9rem; margin-top: 0.75rem;">No outward disbursements recorded yet.</p>
-    {% endif %}
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-tab-panel="students" hidden>
+        <div class="card">
+            <div class="dashboard-header" style="margin-bottom: 0.75rem;">
+                <h2 class="section-heading">Student Standing</h2>
+                {% if student_summaries %}
+                    <div class="table-search-wrap">
+                        <span class="table-search-icon" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </span>
+                        <input type="search"
+                               class="table-search-input"
+                               data-table-search="reportStudentTable"
+                               placeholder="Search student..."
+                               aria-label="Search cumulative student standing">
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if student_summaries %}
+                <div class="table-wrap" style="margin-top: 0;">
+                    <table class="data-table" id="reportStudentTable">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Student ID</th>
+                                <th>Status</th>
+                                <th>Expected</th>
+                                <th>Paid</th>
+                                <th>Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in student_summaries %}
+                                <tr>
+                                    <td><strong>{{ s.membership.user.full_name }}</strong></td>
+                                    <td><code>{{ s.membership.student_id_number }}</code></td>
+                                    <td>
+                                        {% if s.membership.is_active %}
+                                            <span class="role-badge status-active">ACTIVE</span>
+                                        {% else %}
+                                            <span class="role-badge status-void">REMOVED</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="num-cell">PHP {{ s.expected|floatformat:2 }}</td>
+                                    <td class="num-cell"><strong>PHP {{ s.paid|floatformat:2 }}</strong></td>
+                                    <td class="num-cell">PHP {{ s.arrears|floatformat:2 }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state" style="margin-top: 0;">
+                    <p style="margin-bottom: 0;">No students enrolled yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-tab-panel="disbursements" hidden>
+        <div class="card">
+            <h2 class="section-heading">Disbursements</h2>
+            {% if all_disbursements %}
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Drive</th>
+                                <th>Expense</th>
+                                <th>Category</th>
+                                <th>Amount</th>
+                                <th>Receipt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in all_disbursements %}
+                                <tr>
+                                    <td class="text-muted num-cell">{{ d.disbursement_date|date:"M d, Y" }}</td>
+                                    <td>{{ d.drive.title }}</td>
+                                    <td>
+                                        <strong>{{ d.title }}</strong>
+                                        <div class="text-subtle">{{ d.vendor_name }}</div>
+                                    </td>
+                                    <td><span class="category-chip">{{ d.category.name }}</span></td>
+                                    <td class="num-cell"><strong>PHP {{ d.amount_spent|floatformat:2 }}</strong></td>
+                                    <td>
+                                        <button type="button"
+                                                class="chip-btn"
+                                                data-receipt-url="{% url 'ledger:disbursement_receipt' d.disbursement_id %}"
+                                                data-receipt-title="{{ d.title }} — PHP {{ d.amount_spent|floatformat:2 }}"
+                                                data-receipt-meta="Vendor: {{ d.vendor_name }} · {{ d.disbursement_date|date:'M d, Y' }}">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                                            Inspect Receipt
+                                        </button>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <p style="margin-bottom: 0;">No disbursements recorded yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 {% endblock %}

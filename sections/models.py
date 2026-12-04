@@ -128,6 +128,10 @@ class SectionMember(models.Model):
     class Meta:
         db_table = 'section_members'
         ordering = ['-is_active', 'joined_at']
+        indexes = [
+            models.Index(fields=['section', 'is_active'], name='idx_secmem_section_active'),
+            models.Index(fields=['user', 'is_active'], name='idx_secmem_user_active'),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=['section', 'user'],

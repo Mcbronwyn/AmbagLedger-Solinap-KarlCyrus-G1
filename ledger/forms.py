@@ -412,7 +412,9 @@ class DisbursementForm(forms.ModelForm):
     def clean_receipt_file(self):
         uploaded = self.cleaned_data.get('receipt_file')
         if not uploaded:
-            if self.instance.pk and self.instance.receipt_image_data:
+            # Check filename metadata instead of receipt_image_data so deferred
+            # binary receipt bytes are not lazily loaded during edit validation.
+            if self.instance.pk and self.instance.receipt_image:
                 return None
             raise forms.ValidationError('A photographic receipt image (PNG or JPEG) is required (BR-14).')
         return validate_receipt_upload(uploaded)

@@ -1,70 +1,75 @@
 {% extends 'base.html' %}
 
-{% block title %}Class Section Workspaces – AmbagLedger{% endblock %}
+{% block title %}Sections – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'accounts:treasurer_dashboard' %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="dashboard-header">
-        <div>
-            <span class="module-tag">F-02 · Class Section Workspaces</span>
-            <h2 style="margin-top: 0.35rem;">My Class Sections</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                Create and manage your class section workspaces and share invite codes with students.
-            </p>
-        </div>
-        <div class="action-group">
-            <a href="{% url 'accounts:treasurer_dashboard' %}" class="btn btn-inline btn-secondary">← Dashboard</a>
-            <a href="{% url 'sections:section_create' %}" class="btn btn-inline">+ Create Section</a>
+<div class="page-bar">
+    <h1 class="page-title">Sections</h1>
+    <a href="{% url 'sections:section_create' %}" class="btn btn-inline">New Section</a>
+</div>
+
+{% if sections %}
+    <div class="sections-grid">
+        {% for section in sections %}
+            <article class="section-card">
+                <div class="section-card-head">
+                    <div>
+                        <h2 class="section-card-title">{{ section.section_name }}</h2>
+                        <div class="text-muted">{{ section.academic_term }}</div>
+                    </div>
+                    <div class="section-card-meta">
+                        <span class="role-badge {% if section.annotated_active_count >= max_students %}role-treasurer{% else %}role-member{% endif %}">
+                            {{ section.annotated_active_count }} / {{ max_students }}
+                        </span>
+                        <details class="overflow-menu">
+                            <summary class="icon-menu-btn" aria-label="More actions for {{ section.section_name }}">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <circle cx="5" cy="12" r="2"></circle>
+                                    <circle cx="12" cy="12" r="2"></circle>
+                                    <circle cx="19" cy="12" r="2"></circle>
+                                </svg>
+                            </summary>
+                            <div class="overflow-popover">
+                                <a href="{% url 'sections:section_update' section.section_id %}" class="overflow-item">Edit Section</a>
+                                <a href="{% url 'sections:section_delete' section.section_id %}" class="overflow-item overflow-item-danger">Delete Section</a>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="section-card-code">
+                    <span class="kpi-label">Invite Code</span>
+                    <div class="invite-code-group">
+                        <span class="invite-code">{{ section.invite_code }}</span>
+                        <button type="button" class="btn-copy" data-copy-code="{{ section.invite_code }}" aria-label="Copy invite code {{ section.invite_code }}">
+                            <span data-copy-label>Copy</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="section-card-actions">
+                    <a href="{% url 'sections:section_detail' section.section_id %}" class="btn btn-sm">Open</a>
+                    <a href="{% url 'ledger:drive_list' section.section_id %}" class="btn btn-sm btn-secondary">Drives</a>
+                    <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-sm btn-secondary">Report</a>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="empty-state" style="margin-top: 0;">
+            <p>No class sections yet.</p>
+            <a href="{% url 'sections:section_create' %}" class="btn btn-inline">Create First Section</a>
         </div>
     </div>
-
-    {% if sections %}
-        <div style="overflow-x: auto;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Section Name</th>
-                        <th>Academic Term</th>
-                        <th>Invite Code</th>
-                        <th>Active Roster</th>
-                        <th>Created</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for section in sections %}
-                        <tr>
-                            <td><strong>{{ section.section_name }}</strong></td>
-                            <td>{{ section.academic_term }}</td>
-                            <td><span class="invite-code">{{ section.invite_code }}</span></td>
-                            <td>
-                                <span class="role-badge {% if section.annotated_active_count >= max_students %}role-treasurer{% else %}role-member{% endif %}">
-                                    {{ section.annotated_active_count }} / {{ max_students }}
-                                </span>
-                            </td>
-                            <td style="color: var(--muted);">{{ section.created_at|date:"M d, Y" }}</td>
-                            <td>
-                                <div class="action-group">
-                                    <a href="{% url 'sections:section_detail' section.section_id %}" class="btn btn-inline">Open</a>
-                                    <a href="{% url 'ledger:drive_list' section.section_id %}" class="btn btn-inline btn-secondary">Drives</a>
-                                    <a href="{% url 'ledger:section_report' section.section_id %}" class="btn btn-inline btn-secondary">Report</a>
-                                    <a href="{% url 'sections:section_update' section.section_id %}" class="btn btn-inline btn-secondary">Edit</a>
-                                    <a href="{% url 'sections:section_delete' section.section_id %}" class="btn btn-inline btn-danger">Delete</a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <div style="text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 1rem;">
-            <h3 style="margin-bottom: 0.4rem;">No Class Sections Yet</h3>
-            <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 1.1rem;">
-                Initialize your first class section workspace to generate a unique invite code for student onboarding.
-            </p>
-            <a href="{% url 'sections:section_create' %}" class="btn btn-inline">+ Create First Section</a>
-        </div>
-    {% endif %}
-</div>
+{% endif %}
 {% endblock %}

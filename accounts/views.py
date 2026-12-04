@@ -83,36 +83,55 @@ def dashboard_redirect_view(request):
 def treasurer_dashboard_view(request):
     """Administrative dashboard for Class Treasurers / Finance Officers (F-01–F-10)."""
     from decimal import Decimal
-    from django.db.models import Sum, Value
-    from django.db.models.functions import Coalesce
+    from django.db.models import Count, Q
     from sections.models import Section
-    from ledger.models import CollectionDrive, Disbursement, Payment
+    from ledger.models import CollectionDrive
+    from ledger.services import annotate_drive_totals
 
     zero = Decimal('0.00')
-    owned_sections = list(Section.objects.filter(treasurer=request.user).order_by('-created_at'))
-    active_drives = list(
-        CollectionDrive.objects.filter(
-            section__treasurer=request.user,
-            status=CollectionDrive.Status.ACTIVE,
-        )
+    owned_sections = list(
+        Section.objects.filter(treasurer=request.user)
+        .annotate(active_count=Count('memberships', filter=Q(memberships__is_active=True)))
+        .order_by('-created_at')
+    )
+    active_count_map = {s.section_id: s.active_count for s in owned_sections}
+
+    # One query: every drive with its collected and disbursed totals already summed.
+    all_drives = list(
+        annotate_drive_totals(CollectionDrive.objects.filter(section__treasurer=request.user))
         .select_related('section')
-        .order_by('deadline')[:5]
+        .order_by('deadline')
     )
-    total_collected = (
-        Payment.objects.filter(
-            drive__section__treasurer=request.user,
-            status=Payment.Status.VALID,
-        ).aggregate(total=Coalesce(Sum('amount_paid'), Value(zero)))['total']
+
+    total_expected = zero
+    total_collected = zero
+    total_disbursed = zero
+    active_drives = []
+    for d in all_drives:
+        expected = d.target_amount * active_count_map.get(d.section_id, 0)
+        collected = d.annotated_collected or zero
+        total_expected += expected
+        total_collected += collected
+        total_disbursed += d.annotated_disbursed or zero
+        if d.status == CollectionDrive.Status.ACTIVE and len(active_drives) < 5:
+            d.calc_collected = collected
+            d.calc_expected = expected
+            d.calc_pct = min(round((collected / expected) * 100, 1), 100) if expected > zero else 0
+            active_drives.append(d)
+
+    collection_pct = (
+        min(round((total_collected / total_expected) * 100, 1), 100)
+        if total_expected > zero
+        else 0
     )
-    total_disbursed = (
-        Disbursement.objects.filter(drive__section__treasurer=request.user)
-        .aggregate(total=Coalesce(Sum('amount_spent'), Value(zero)))['total']
-    )
+
     return render(request, 'accounts/treasurer_dashboard.html', {
         'owned_sections': owned_sections,
         'section_count': len(owned_sections),
         'active_drives': active_drives,
         'total_collected': total_collected,
+        'total_expected': total_expected,
+        'collection_pct': collection_pct,
         'total_disbursed': total_disbursed,
         'cash_on_hand': total_collected - total_disbursed,
     })
@@ -122,10 +141,11 @@ def treasurer_dashboard_view(request):
 def member_dashboard_view(request):
     """Read-only transparency dashboard for Class Members / Enrolled Students (F-01, F-09)."""
     from decimal import Decimal
-    from django.db.models import Sum, Value
+    from django.db.models import Count, IntegerField, OuterRef, Subquery, Sum, Value
     from django.db.models.functions import Coalesce
     from sections.models import SectionMember
     from ledger.models import CollectionDrive, Payment
+    from ledger.services import annotate_drive_totals
 
     zero = Decimal('0.00')
     memberships = list(
@@ -133,24 +153,60 @@ def member_dashboard_view(request):
         .select_related('section', 'section__treasurer')
     )
     active_section_ids = [m.section_id for m in memberships if m.is_active]
-    active_drives = list(
-        CollectionDrive.objects.filter(
-            section_id__in=active_section_ids,
-            status=CollectionDrive.Status.ACTIVE,
+
+    all_member_drives = []
+    if active_section_ids:
+        # One query: drives with collected totals and their section's active roster size.
+        section_active_count_sq = (
+            SectionMember.objects.filter(section=OuterRef('section'), is_active=True)
+            .order_by()
+            .values('section')
+            .annotate(c=Count('membership_id'))
+            .values('c')
         )
-        .select_related('section')
-        .order_by('deadline')[:5]
+        all_member_drives = list(
+            annotate_drive_totals(CollectionDrive.objects.filter(section_id__in=active_section_ids))
+            .annotate(
+                section_active_count=Coalesce(
+                    Subquery(section_active_count_sq, output_field=IntegerField()), Value(0),
+                ),
+            )
+            .select_related('section')
+            .order_by('deadline')
+        )
+
+    total_personal_expected = zero
+    active_drives = []
+    for d in all_member_drives:
+        total_personal_expected += d.target_amount
+        if d.status == CollectionDrive.Status.ACTIVE and len(active_drives) < 5:
+            expected = d.target_amount * d.section_active_count
+            collected = d.annotated_collected or zero
+            d.calc_collected = collected
+            d.calc_expected = expected
+            d.calc_pct = min(round((collected / expected) * 100, 1), 100) if expected > zero else 0
+            active_drives.append(d)
+
+    total_personal_paid = zero
+    if memberships:
+        total_personal_paid = (
+            Payment.objects.filter(
+                membership__user=request.user,
+                status=Payment.Status.VALID,
+            ).aggregate(total=Coalesce(Sum('amount_paid'), Value(zero)))['total']
+        )
+    personal_pct = (
+        min(round((total_personal_paid / total_personal_expected) * 100, 1), 100)
+        if total_personal_expected > zero
+        else 0
     )
-    total_personal_paid = (
-        Payment.objects.filter(
-            membership__user=request.user,
-            status=Payment.Status.VALID,
-        ).aggregate(total=Coalesce(Sum('amount_paid'), Value(zero)))['total']
-    )
+
     return render(request, 'accounts/member_dashboard.html', {
         'memberships': memberships,
         'active_drives': active_drives,
         'total_personal_paid': total_personal_paid,
+        'total_personal_expected': total_personal_expected,
+        'personal_pct': personal_pct,
     })
 
 
