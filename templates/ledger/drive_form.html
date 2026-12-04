@@ -1,35 +1,46 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if is_edit %}Edit Drive{% else %}New Collection Drive{% endif %} – AmbagLedger{% endblock %}
+{% block title %}{% if is_edit %}Edit Drive{% else %}New Drive{% endif %} – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    {% if is_edit and drive %}
+        <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="back-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            Back to {{ drive.title }}
+        </a>
+    {% else %}
+        <a href="{% url 'sections:section_detail' section.section_id %}" class="back-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            Back to {{ section.section_name }}
+        </a>
+    {% endif %}
+</div>
+{% endblock %}
 
 {% block content %}
 <div class="card form-card">
-    <span class="module-tag">F-04 · Collection Drive Setup</span>
-    <h2 style="margin-top: 0.35rem; margin-bottom: 0.35rem;">
+    <h1 class="page-title" style="font-size: 1.28rem; margin-bottom: 1.15rem;">
         {% if is_edit %}Edit Collection Drive{% else %}New Collection Drive{% endif %}
-    </h2>
-    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
-        Section: <strong>{{ section.section_name }}</strong> ({{ section.academic_term }})
-    </p>
+    </h1>
 
     <form method="post" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-            <div class="alert alert-error" style="margin-bottom: 1rem;">
-                {% for error in form.non_field_errors %}
-                    <div>{{ error }}</div>
-                {% endfor %}
+            <div class="alert alert-error" role="alert">
+                <div class="alert-body">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
             </div>
         {% endif %}
 
         {% for field in form %}
-            <div class="form-group">
+            <div class="form-group {% if field.errors %}is-invalid{% endif %}">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
-                {% if field.help_text %}
-                    <small class="help-text">{{ field.help_text }}</small>
-                {% endif %}
                 {% if field.errors %}
                     <ul class="field-errors">
                         {% for error in field.errors %}
@@ -40,9 +51,9 @@
             </div>
         {% endfor %}
 
-        <div class="action-group" style="margin-top: 1.25rem;">
+        <div class="action-group" style="margin-top: 1.2rem;">
             <button type="submit" class="btn btn-inline">
-                {% if is_edit %}Save Drive Changes{% else %}Create Collection Drive{% endif %}
+                {% if is_edit %}Save Changes{% else %}Create Drive{% endif %}
             </button>
             <a href="{% if is_edit %}{% url 'ledger:drive_detail' drive.drive_id %}{% else %}{% url 'ledger:drive_list' section.section_id %}{% endif %}" class="btn btn-inline btn-secondary">
                 Cancel

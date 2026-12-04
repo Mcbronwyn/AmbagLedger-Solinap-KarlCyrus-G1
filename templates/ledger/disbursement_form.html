@@ -2,37 +2,56 @@
 
 {% block title %}{% if is_edit %}Edit Disbursement{% else %}Log Disbursement{% endif %} – AmbagLedger{% endblock %}
 
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to {{ drive.title }}
+    </a>
+</div>
+{% endblock %}
+
 {% block content %}
 <div class="card form-card">
-    <span class="module-tag">F-07 &amp; F-08 · Disbursement &amp; Receipt Vault</span>
-    <h2 style="margin-top: 0.35rem; margin-bottom: 0.35rem;">
-        {% if is_edit %}Edit Disbursement{% else %}Log Outward Disbursement{% endif %}
-    </h2>
-    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem;">
-        Drive: <strong>{{ drive.title }}</strong> ({{ section.section_name }})
-    </p>
+    <h1 class="page-title" style="font-size: 1.28rem; margin-bottom: 0.9rem;">
+        {% if is_edit %}Edit Disbursement{% else %}Log Disbursement{% endif %}
+    </h1>
 
-    <div class="alert alert-info" style="margin-bottom: 1.25rem;">
-        Available Drive Cash Balance (BR-13): <strong>PHP {{ available_balance|floatformat:2 }}</strong>
+    <div class="alert alert-info" style="margin-bottom: 1.15rem;" role="status">
+        <div class="alert-body">
+            Available Balance: <strong>PHP {{ available_balance|floatformat:2 }}</strong>
+        </div>
     </div>
 
     <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-            <div class="alert alert-error" style="margin-bottom: 1rem;">
-                {% for error in form.non_field_errors %}
-                    <div>{{ error }}</div>
-                {% endfor %}
+            <div class="alert alert-error" role="alert">
+                <div class="alert-body">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
             </div>
         {% endif %}
 
         {% for field in form %}
-            <div class="form-group">
+            <div class="form-group {% if field.errors %}is-invalid{% endif %}">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
-                {% if field.help_text %}
+                {% if is_edit and field.field.widget.input_type == 'file' and field.help_text %}
                     <small class="help-text">{{ field.help_text }}</small>
+                {% endif %}
+                {% if field.field.widget.input_type == 'file' %}
+                    <div class="receipt-preview-box" data-receipt-preview>
+                        <img class="receipt-preview-thumb" data-receipt-thumb alt="Selected receipt preview">
+                        <div class="receipt-preview-meta">
+                            <div class="receipt-preview-name" data-receipt-name></div>
+                            <div class="receipt-preview-info" data-receipt-info></div>
+                            <div class="receipt-preview-error" data-receipt-error style="display: none;"></div>
+                        </div>
+                    </div>
                 {% endif %}
                 {% if field.errors %}
                     <ul class="field-errors">
@@ -44,9 +63,9 @@
             </div>
         {% endfor %}
 
-        <div class="action-group" style="margin-top: 1.25rem;">
+        <div class="action-group" style="margin-top: 1.2rem;">
             <button type="submit" class="btn btn-inline">
-                {% if is_edit %}Save Disbursement Changes{% else %}Record Disbursement{% endif %}
+                {% if is_edit %}Save Changes{% else %}Record Disbursement{% endif %}
             </button>
             <a href="{% url 'ledger:drive_detail' drive.drive_id %}" class="btn btn-inline btn-secondary">Cancel</a>
         </div>

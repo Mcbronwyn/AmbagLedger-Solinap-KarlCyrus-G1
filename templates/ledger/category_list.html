@@ -1,21 +1,28 @@
 {% extends 'base.html' %}
 
-{% block title %}Expense Categories – AmbagLedger{% endblock %}
+{% block title %}Categories – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'accounts:treasurer_dashboard' %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="grid" style="grid-template-columns: 1.35fr 1fr; align-items: start;">
-    <div class="card">
-        <span class="module-tag">F-07 · Expense Classification (BR-15)</span>
-        <h2 style="margin-top: 0.35rem; margin-bottom: 0.35rem;">Active Expense Categories</h2>
-        <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.5rem;">
-            Every outward disbursement must be classified under an active category.
-        </p>
+<div class="page-bar">
+    <h1 class="page-title">Expense Categories</h1>
+</div>
 
-        <div style="overflow-x: auto;">
+<div class="split-layout">
+    <div class="card">
+        <div class="table-wrap" style="margin-top: 0;">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Category Name</th>
+                        <th>Category</th>
                         <th>Description</th>
                     </tr>
                 </thead>
@@ -23,7 +30,7 @@
                     {% for cat in categories %}
                         <tr>
                             <td><strong>{{ cat.name }}</strong></td>
-                            <td style="color: var(--muted); font-size: 0.86rem;">{{ cat.description|default:"—" }}</td>
+                            <td class="text-muted">{{ cat.description|default:"—" }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -32,12 +39,11 @@
     </div>
 
     <div class="card">
-        <span class="module-tag">Add Category</span>
-        <h3 style="margin-top: 0.35rem; margin-bottom: 0.85rem;">Create New Category</h3>
+        <h2 class="section-heading" style="margin-bottom: 1rem;">New Category</h2>
         <form method="post" novalidate>
             {% csrf_token %}
             {% for field in form %}
-                <div class="form-group">
+                <div class="form-group {% if field.errors %}is-invalid{% endif %}">
                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                     {{ field }}
                     {% if field.errors %}
@@ -49,7 +55,7 @@
                     {% endif %}
                 </div>
             {% endfor %}
-            <button type="submit" class="btn">Add Expense Category</button>
+            <button type="submit" class="btn">Add Category</button>
         </form>
     </div>
 </div>

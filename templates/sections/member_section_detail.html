@@ -1,59 +1,68 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ section.section_name }} – Class Workspace{% endblock %}
+{% block title %}{{ section.section_name }} – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'sections:member_section_list' %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to My Sections
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="dashboard-header">
-        <div>
-            <span class="module-tag">Read-Only Class Workspace</span>
-            <h2 style="margin-top: 0.35rem;">{{ section.section_name }}</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                Academic Term: <strong>{{ section.academic_term }}</strong> · Managed by <strong>{{ section.treasurer.full_name }}</strong>
-            </p>
-        </div>
-        <a href="{% url 'sections:member_section_list' %}" class="btn btn-inline btn-secondary">← My Sections</a>
+<div class="page-bar">
+    <div class="page-bar-left">
+        <h1 class="page-title">{{ section.section_name }}</h1>
+        <div class="text-muted">{{ section.academic_term }} · {{ section.treasurer.full_name }}</div>
     </div>
+    <span class="role-badge {% if membership.is_active %}status-active{% else %}status-void{% endif %}">
+        {% if membership.is_active %}Active{% else %}Removed{% endif %}
+    </span>
+</div>
 
-    {% if not membership.is_active %}
-        <div class="alert alert-error">
-            Your roster status in this section is currently marked as <strong>Removed</strong> by the class treasurer. Contact {{ section.treasurer.full_name }} if this was in error.
+{% if not membership.is_active %}
+    <div class="alert alert-error" role="alert">
+        <div class="alert-body">
+            Your roster status in this section is marked as <strong>Removed</strong>. Contact {{ section.treasurer.full_name }} if needed.
         </div>
-    {% endif %}
+    </div>
+{% endif %}
 
-    <div class="grid" style="margin-top: 1rem;">
-        <div class="module-card">
-            <span class="module-tag">Enrollment Record</span>
-            <h3>{{ membership.student_id_number }}</h3>
-            <p>Joined on {{ membership.joined_at|date:"M d, Y" }} · Status: <strong>{% if membership.is_active %}Active{% else %}Removed{% endif %}</strong></p>
-        </div>
-        <div class="module-card">
-            <span class="module-tag">Section Capacity</span>
-            <h3>{{ active_count }} / {{ max_students }} Active Students</h3>
-            <p>Invite Code: <span class="invite-code">{{ section.invite_code }}</span></p>
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">My Student ID</div>
+        <div style="margin-top: 0.25rem;"><code>{{ membership.student_id_number }}</code></div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Active Roster</div>
+        <div class="kpi-value">{{ active_count }} / {{ max_students }}</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Invite Code</div>
+        <div class="invite-code-group" style="margin-top: 0.2rem;">
+            <span class="invite-code">{{ section.invite_code }}</span>
+            <button type="button" class="btn-copy" data-copy-code="{{ section.invite_code }}" aria-label="Copy invite code {{ section.invite_code }}">
+                <span data-copy-label>Copy</span>
+            </button>
         </div>
     </div>
 </div>
 
 <div class="card">
-    <div class="dashboard-header" style="margin-bottom: 0.75rem;">
-        <div>
-            <span class="module-tag">F-09 · Public Transparency Dashboard</span>
-            <h3 style="margin-top: 0.35rem;">Class Collection Drives</h3>
-            <p style="color: var(--muted); font-size: 0.9rem;">
-                Select any drive below to verify your personal payment status, class collection progress, and receipt-backed expenses.
-            </p>
-        </div>
+    <div class="dashboard-header">
+        <h2 class="section-heading">Collection Drives</h2>
     </div>
 
     {% if drives %}
-        <div style="overflow-x: auto;">
+        <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Drive Title</th>
-                        <th>Target / Student</th>
-                        <th>Class Collection Progress</th>
+                        <th>Drive</th>
+                        <th>Target</th>
+                        <th>Progress</th>
                         <th>Disbursed</th>
                         <th>Cash on Hand</th>
                         <th>Status</th>
@@ -65,12 +74,12 @@
                         <tr>
                             <td>
                                 <strong>{{ drive.title }}</strong>
-                                <div style="font-size: 0.8rem; color: var(--muted);">Due {{ drive.deadline|date:"M d, Y" }}</div>
+                                <div class="text-subtle">Due {{ drive.deadline|date:"M d, Y" }}</div>
                             </td>
                             <td>PHP {{ drive.target_amount|floatformat:2 }}</td>
                             <td>
-                                <div><strong>PHP {{ drive.calc_collected|floatformat:2 }}</strong> <span style="color: var(--muted); font-size: 0.82rem;">({{ drive.calc_pct }}%)</span></div>
-                                <div class="progress-track" style="margin-top: 0.3rem; max-width: 150px;">
+                                <div><strong>PHP {{ drive.calc_collected|floatformat:2 }}</strong> <span class="text-subtle">({{ drive.calc_pct }}%)</span></div>
+                                <div class="progress-track" style="margin-top: 0.28rem; max-width: 140px;">
                                     <div class="progress-fill" style="width: {{ drive.calc_pct }}%;"></div>
                                 </div>
                             </td>
@@ -82,7 +91,9 @@
                                 </span>
                             </td>
                             <td>
-                                <a href="{% url 'ledger:member_drive_detail' drive.drive_id %}" class="btn btn-inline">View Ledger</a>
+                                <div class="table-actions">
+                                    <a href="{% url 'ledger:member_drive_detail' drive.drive_id %}" class="btn btn-sm">View Ledger</a>
+                                </div>
                             </td>
                         </tr>
                     {% endfor %}
@@ -90,10 +101,8 @@
             </table>
         </div>
     {% else %}
-        <div style="text-align: center; padding: 2rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 0.75rem;">
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                No collection drives have been created for {{ section.section_name }} yet.
-            </p>
+        <div class="empty-state">
+            <p style="margin-bottom: 0;">No collection drives yet.</p>
         </div>
     {% endif %}
 </div>

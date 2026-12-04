@@ -1,25 +1,38 @@
 {% extends 'base.html' %}
 
-{% block title %}{% if is_edit %}Edit Section{% else %}Create Section{% endif %} – AmbagLedger{% endblock %}
+{% block title %}{% if is_edit %}Edit Section{% else %}New Section{% endif %} – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    {% if is_edit and section %}
+        <a href="{% url 'sections:section_detail' section.section_id %}" class="back-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            Back to {{ section.section_name }}
+        </a>
+    {% else %}
+        <a href="{% url 'sections:section_list' %}" class="back-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            Back to Sections
+        </a>
+    {% endif %}
+</div>
+{% endblock %}
 
 {% block content %}
 <div class="card form-card">
-    <span class="module-tag">F-02 · Workspace Setup</span>
-    <h2 style="margin-top: 0.35rem; margin-bottom: 0.35rem;">
-        {% if is_edit %}Edit Class Section{% else %}Create Class Section{% endif %}
-    </h2>
-    <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
-        {% if is_edit %}
-            Update course metadata for this section workspace. Its invite code remains unchanged.
-        {% else %}
-            A unique 8-character alphanumeric invite code will be generated automatically upon creation.
-        {% endif %}
-    </p>
+    <h1 class="page-title" style="font-size: 1.28rem; margin-bottom: 1.2rem;">
+        {% if is_edit %}Edit Section{% else %}New Class Section{% endif %}
+    </h1>
 
     {% if is_edit and section %}
         <div class="form-group">
-            <label>Assigned Invite Code (Read-Only)</label>
-            <div><span class="invite-code">{{ section.invite_code }}</span></div>
+            <label>Invite Code</label>
+            <div class="invite-code-group">
+                <span class="invite-code">{{ section.invite_code }}</span>
+                <button type="button" class="btn-copy" data-copy-code="{{ section.invite_code }}" aria-label="Copy invite code {{ section.invite_code }}">
+                    <span data-copy-label>Copy</span>
+                </button>
+            </div>
         </div>
     {% endif %}
 
@@ -27,20 +40,19 @@
         {% csrf_token %}
 
         {% if form.non_field_errors %}
-            <ul class="field-errors" style="margin-bottom: 1rem;">
-                {% for error in form.non_field_errors %}
-                    <li>{{ error }}</li>
-                {% endfor %}
-            </ul>
+            <div class="alert alert-error" role="alert">
+                <div class="alert-body">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
         {% endif %}
 
         {% for field in form %}
-            <div class="form-group">
+            <div class="form-group {% if field.errors %}is-invalid{% endif %}">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                 {{ field }}
-                {% if field.help_text %}
-                    <small class="help-text">{{ field.help_text }}</small>
-                {% endif %}
                 {% if field.errors %}
                     <ul class="field-errors">
                         {% for error in field.errors %}
@@ -51,9 +63,9 @@
             </div>
         {% endfor %}
 
-        <div class="action-group" style="margin-top: 1.25rem;">
+        <div class="action-group" style="margin-top: 1.2rem;">
             <button type="submit" class="btn btn-inline">
-                {% if is_edit %}Save Changes{% else %}Create Section Workspace{% endif %}
+                {% if is_edit %}Save Changes{% else %}Create Section{% endif %}
             </button>
             <a href="{% if is_edit %}{% url 'sections:section_detail' section.section_id %}{% else %}{% url 'sections:section_list' %}{% endif %}" class="btn btn-inline btn-secondary">
                 Cancel

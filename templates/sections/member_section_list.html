@@ -1,66 +1,65 @@
 {% extends 'base.html' %}
 
-{% block title %}My Class Sections – AmbagLedger{% endblock %}
+{% block title %}My Sections – AmbagLedger{% endblock %}
+
+{% block breadcrumbs %}
+<div class="back-nav">
+    <a href="{% url 'accounts:member_dashboard' %}" class="back-pill">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        Back to Dashboard
+    </a>
+</div>
+{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="dashboard-header">
-        <div>
-            <span class="module-tag">F-03 · Enrolled Workspaces</span>
-            <h2 style="margin-top: 0.35rem;">My Joined Class Sections</h2>
-            <p style="color: var(--muted); font-size: 0.92rem;">
-                View your enrolled class workspaces and access read-only transparency ledgers.
-            </p>
-        </div>
-        <div class="action-group">
-            <a href="{% url 'accounts:member_dashboard' %}" class="btn btn-inline btn-secondary">← Dashboard</a>
-            <a href="{% url 'sections:join_section' %}" class="btn btn-inline">+ Join Section</a>
+<div class="page-bar">
+    <h1 class="page-title">My Sections</h1>
+    <a href="{% url 'sections:join_section' %}" class="btn btn-inline">Join Section</a>
+</div>
+
+{% if memberships %}
+    <div class="sections-grid">
+        {% for m in memberships %}
+            <article class="section-card">
+                <div class="section-card-head">
+                    <div>
+                        <h2 class="section-card-title">{{ m.section.section_name }}</h2>
+                        <div class="text-muted">{{ m.section.academic_term }}</div>
+                    </div>
+                    <div class="section-card-meta">
+                        {% if m.is_active %}
+                            <span class="role-badge status-active">ACTIVE</span>
+                        {% else %}
+                            <span class="role-badge status-void">REMOVED</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="section-card-code">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                        <div>
+                            <span class="kpi-label" style="display: block;">Treasurer</span>
+                            <span style="font-size: 0.88rem; font-weight: 600;">{{ m.section.treasurer.full_name }}</span>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="kpi-label" style="display: block; margin-bottom: 0.15rem;">Student ID</span>
+                            <code>{{ m.student_id_number }}</code>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-card-actions">
+                    <a href="{% url 'sections:member_section_detail' m.section.section_id %}" class="btn btn-sm">Open Workspace</a>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="empty-state" style="margin-top: 0;">
+            <p>You haven't joined any class sections yet.</p>
+            <a href="{% url 'sections:join_section' %}" class="btn btn-inline">Join Section</a>
         </div>
     </div>
-
-    {% if memberships %}
-        <div style="overflow-x: auto;">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Section Name</th>
-                        <th>Academic Term</th>
-                        <th>Treasurer</th>
-                        <th>My Student ID</th>
-                        <th>Roster Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for m in memberships %}
-                        <tr>
-                            <td><strong>{{ m.section.section_name }}</strong></td>
-                            <td>{{ m.section.academic_term }}</td>
-                            <td>{{ m.section.treasurer.full_name }}</td>
-                            <td><code>{{ m.student_id_number }}</code></td>
-                            <td>
-                                {% if m.is_active %}
-                                    <span class="role-badge role-member">ACTIVE</span>
-                                {% else %}
-                                    <span class="role-badge" style="background: #fee2e2; color: #991b1b;">REMOVED BY TREASURER</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <a href="{% url 'sections:member_section_detail' m.section.section_id %}" class="btn btn-inline">View Workspace</a>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <div style="text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--border); border-radius: 8px; margin-top: 1rem;">
-            <h3 style="margin-bottom: 0.4rem;">Not Enrolled in Any Class Section Yet</h3>
-            <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 1.1rem;">
-                Ask your class treasurer for your section's invite code to join your class ledger.
-            </p>
-            <a href="{% url 'sections:join_section' %}" class="btn btn-inline">+ Join a Class Section</a>
-        </div>
-    {% endif %}
-</div>
+{% endif %}
 {% endblock %}
