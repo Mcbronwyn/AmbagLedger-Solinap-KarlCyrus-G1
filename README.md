@@ -5,7 +5,7 @@
 - **Institution:** Cebu Institute of Technology – University
 - **Live Deployment URL:** [https://ambagledger-solinap-karlcyrus-g1.onrender.com](https://ambagledger-solinap-karlcyrus-g1.onrender.com)
 - **GitHub Repository:** [https://github.com/Mcbronwyn/AmbagLedger-Solinap-KarlCyrus-G1](https://github.com/Mcbronwyn/AmbagLedger-Solinap-KarlCyrus-G1)
-- **Final SDD / SRS Document:** [docs/AmbagLedger-Solinap-KarlCyrus-G1-SRS.pdf](docs/AmbagLedger-Solinap-KarlCyrus-G1-SRS.pdf)
+- **Final SDD / SRS Document:** [docs/AmbagLedger-Solinap-KarlCyrus-G1-SDD.pdf](docs/AmbagLedger-Solinap-KarlCyrus-G1-SDD.pdf)
 
 ---
 
@@ -20,9 +20,9 @@
 | Layer | Technology |
 | --- | --- |
 | **Backend Framework** | Python 3 / Django `5.2.19` |
-| **Database** | Hosted **Supabase PostgreSQL** (`PostgreSQL 17.11`, `psycopg 3.3.9`, SSL `require`) |
-| **Frontend** | Server-rendered Django Templates, Responsive HTML5, CSS3, Vanilla JavaScript (Collapsible Sidebar & Receipt Modal Viewer) |
-| **Production WSGI Server** | Gunicorn (`27.0.1`) |
+| **Database** | Hosted **Supabase PostgreSQL** (`PostgreSQL 17.11`, `psycopg 3.3.9`, `psycopg-pool 3.3.3`, SSL `require`, 6 composite performance indexes) |
+| **Frontend** | Server-rendered Django Templates, Responsive HTML5, CSS3 (`static/css/app.css` minimal frosted design system), Vanilla JavaScript (`static/js/app.js` collapsible sidebar, instant table search, invite copy, live receipt preview & modal viewer) |
+| **Production WSGI Server** | Gunicorn (`27.0.1`, `gthread` workers via `Procfile`) |
 | **Static Files** | WhiteNoise (`6.12.0`) with `CompressedManifestStaticFilesStorage` |
 | **Cloud Hosting** | Render Web Service (Free Tier, Public HTTPS, deployed from `main`) |
 | **Configuration** | Environment variables via `python-dotenv` (`.env` locally, Render Environment tab in production) |
@@ -53,7 +53,7 @@
 - Environment-driven `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, and `CSRF_TRUSTED_ORIGINS` (with fail-fast `SECRET_KEY` check when `DEBUG=False`).
 - Production HTTPS & header hardening: `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `HttpOnly` & `SameSite=Lax` cookies, `X_FRAME_OPTIONS=DENY`, `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY=same-origin`, and HSTS.
 - Custom `403`, `404`, and standalone `500` error pages (no Django debug tracebacks in production).
-- 100% Django ORM (no raw SQL, no `|safe` on user input), `transaction.atomic()` + `select_for_update()` locking, PRG redirects, and N+1 query optimization.
+- 100% Django ORM (no raw SQL, no `|safe` on user input), `transaction.atomic()` + `select_for_update()` locking, PRG redirects, signed-cookie `HttpOnly` sessions, `psycopg-pool` TLS connection pooling, `LocMemCache` category caching with signal invalidation, `defer('receipt_image_data')`, and N+1 query optimization.
 
 ---
 
@@ -128,12 +128,12 @@ See [.env.example](.env.example) for a clean template. Configure these variables
 
 ## 8. Database, Migrations & Static Files
 
-- **Database Engine:** `django.db.backends.postgresql` with `CONN_MAX_AGE=60`, `CONN_HEALTH_CHECKS=True`, and `sslmode=require`.
+- **Database Engine:** `django.db.backends.postgresql` with Django 5.2 native `psycopg-pool` connection pooling (`min_size=1`, `max_size=4`, TCP keepalives, `sslmode=require`), HMAC-signed `HttpOnly` cookie sessions (`signed_cookies`), and `LocMemCache` for expense categories.
 - **Apply Migrations:**
   ```bash
   python manage.py migrate
   ```
-  Migrations include `accounts.0001_initial`, `sections.0001`–`0003` (including CheckConstraints), and `ledger.0001_initial` + `ledger.0002_seed_expense_categories` (seeds 6 default expense categories automatically).
+  Migrations include `accounts.0001_initial`, `sections.0001`–`0004` (including CheckConstraints and composite indexes), and `ledger.0001`–`0003` (including 6 seeded default expense categories and composite performance indexes).
 - **Collect Static Files:**
   ```bash
   python manage.py collectstatic --noinput
@@ -178,7 +178,7 @@ python manage.py runserver
 Open `http://127.0.0.1:8000/` in your browser.
 
 ### 6. Run Automated Test Suite
-Runs all **40 automated tests** across `accounts`, `sections`, and `ledger` using an isolated in-memory test database (never modifies hosted Supabase data):
+Runs all **44 automated tests** across `accounts`, `sections`, and `ledger` using an isolated in-memory test database (never modifies hosted Supabase data):
 ```bash
 python manage.py test -v 2
 ```
